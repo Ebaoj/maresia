@@ -559,8 +559,10 @@ export const cenarios = {
   // [leve-f1 R3] (30/11/2026): a r187 passou a dividir o shader entre blocos de cópias com o mesmo material e a
   // ligar as matrizes de cada bloco na hora do desenho. Um bloco de 6 cópias desenhado com as matrizes de um de 2
   // dá "Instance range (first: 0, count: 6) requires a larger buffer (384) than the bound buffer size (128)" e a
-  // placa recusa o quadro inteiro (tela preta). Dois blocos do mesmo material, de 2 e de 6 cópias, cada cópia num
-  // lugar conhecido: todas as 8 têm de aparecer, e a placa não pode acusar erro.
+  // placa recusa o quadro inteiro (tela preta; no jogo, as casas de palha de longe com as de perto). Dois blocos do
+  // mesmo material, de 2 e de 6 cópias, cada cópia num lugar conhecido: todas as 8 têm de aparecer, e a placa não
+  // pode acusar erro. Antes, um desenho com outro bloco do mesmo material: a primeira montagem do shader mexe no
+  // material (MaterialPintado.setup), e só os blocos montados depois dela dividem o shader, como no jogo.
   async copiasDeQuantidadesDiferentes(m) {
     const THREE = await import('three')
     const { pintar } = await import('/src/materiais.js')
@@ -587,14 +589,26 @@ export const cenarios = {
     const rt = W ? new W.RenderTarget(L, A, { count: 2 }) : new THREE.WebGLRenderTarget(L, A)
     if (W) { rt.textures[0].name = 'output'; rt.textures[1].name = 'gLuz'; m.gpu.preparar(cena) }
     const cor = r.getClearColor(new THREE.Color()), alfa = r.getClearAlpha()
+    const desenhar = (c) => {
+      r.setRenderTarget(rt)
+      if (W) r.setMRT(W.mrt({ output: W.output, gLuz: W.vec4(0, 0, 0, 1) }))
+      r.setClearColor(0x000000, 1)
+      r.clear()
+      r.render(c, cam)
+      if (W) r.setMRT(null)
+    }
+    // o primeiro uso do material, noutro bloco (3 cópias)
+    const antes = new THREE.Scene()
+    antes.add(new THREE.AmbientLight('#ffffff', 3))
+    const primeiro = new THREE.InstancedMesh(geo, mat, 3)
+    ;[-1, 0, 1].forEach((x, i) => primeiro.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 0, 0)))
+    primeiro.frustumCulled = false
+    antes.add(primeiro)
+    if (W) m.gpu.preparar(antes)
+    desenhar(antes)
     const device = W ? r.backend.device : null
     if (device) device.pushErrorScope('validation')
-    r.setRenderTarget(rt)
-    if (W) r.setMRT(W.mrt({ output: W.output, gLuz: W.vec4(0, 0, 0, 1) }))
-    r.setClearColor(0x000000, 1)
-    r.clear()
-    r.render(cena, cam)
-    if (W) r.setMRT(null)
+    desenhar(cena)
     const erroGpu = device ? await device.popErrorScope() : null
     let px
     if (W) px = await r.readRenderTargetPixelsAsync(rt, 0, 0, L, A)
