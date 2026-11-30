@@ -57,11 +57,15 @@ const vigia = setInterval(() => {
   }
 }, 2000)
 
-// os passos dentro da página
+// os passos dentro da página. As fotos vêm antes de andar: andar gira a câmera, e depois dele a foto do mesmo lugar
+// saía virada para outro lado. SO_FOTOS=1: só o inventário e as fotos (comparar versões)
+const SO_FOTOS = process.env.SO_FOTOS === '1'
 const passos = [{ fn: 'inventario' }]
-for (const lugar of LUGARES) passos.push({ fn: 'contagensEm', args: { lugar } })
-passos.push({ fn: 'andar', args: { trechos: LUGARES.map((lugar) => ({ lugar, segundos: 12 })) } })
 if (FOTOS) for (const lugar of LUGARES) passos.push({ foto: join(FOTOS, `${RENDERIZADOR}-${lugar}.png`), lugar })
+if (!SO_FOTOS) {
+  for (const lugar of LUGARES) passos.push({ fn: 'contagensEm', args: { lugar } })
+  passos.push({ fn: 'andar', args: { trechos: LUGARES.map((lugar) => ({ lugar, segundos: 12 })) } })
+}
 const tmp = mkdtempSync(join(tmpdir(), 'maresia-regua-'))
 const arqPassos = join(tmp, 'passos.json')
 const arqBruto = join(tmp, 'bruto.json')
@@ -85,7 +89,8 @@ const inv = valorDe('inventario')[0] || {}
 const cont = Object.fromEntries(valorDe('contagensEm').filter((v) => v && v.lugar).map((v) => [v.lugar, v]))
 const trechos = Object.fromEntries((valorDe('andar')[0] || []).map((t) => [t.trecho, t]))
 const logs = bruto?.logs || []
-const errosGPU = logs.filter((l) => /GPUValidationError|^\[error\] WebGPU:/.test(l)).length
+// o fluido.mjs guarda só as 50 primeiras linhas do console; a contagem inteira vem à parte
+const errosGPU = bruto?.contagemLogs?.gpu ?? logs.filter((l) => /GPUValidationError/.test(l)).length
 const excecoes = logs.filter((l) => l.startsWith('[ERRO]')).length
 
 const memoria = {
@@ -116,6 +121,7 @@ const conferir = (chave, valor, onde = '') => {
 }
 for (const [chave, meta] of Object.entries(METAS)) {
   if (chave.startsWith('_')) continue
+  if (SO_FOTOS && meta.porLugar) continue
   if (meta.porLugar) for (const l of LUGARES) conferir(chave, porLugar[l][chave], l)
   else conferir(chave, medidas[chave])
 }
