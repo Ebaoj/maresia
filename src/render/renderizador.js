@@ -128,10 +128,10 @@ function prepararObjetoAoDesenhar(renderer) {
 // ambiente. Nada mudou: NONE (ou SHARED, no primeiro objeto de cada material em cada passe, que roda o updateBefore e
 // atualiza os uniforms compartilhados: sol, paleta, sombra). Mudou: FULL, como antes. O que o equals() não vê é o que
 // elegivel() recusa: o objeto cai no needsRefresh original.
-// Bloco de cópias (InstancedMesh) tem shader e observador próprios (a chave do RenderObject leva o uuid do objeto,
-// three.webgpu.js:31301-31304), então ele é sempre o primeiro do observador dele e devolve SHARED todo quadro: roda o
-// updateBefore, o updateForRender e os uniforms compartilhados (que são uma cópia por shader), e economiza a
-// geometries.updateForRender e o grupo de uniforms do objeto (comparar e regravar). NONE fica para quem divide shader.
+// Bloco de cópias (InstancedMesh): até a r186 tinha shader e observador próprios (a chave do RenderObject levava o uuid
+// do objeto) e era sempre o primeiro do observador dele (SHARED todo quadro). Desde a r187 os blocos com o mesmo
+// material dividem o shader (leve-f1) e entram na regra de quem divide shader: o primeiro de cada passe SHARED, os
+// outros NONE quando nada mudou.
 // Limites: textura amostrada por nó que não seja propriedade do material (tLampioes, texturas do terreno) não é
 // observada; se alguma for regravada em jogo (needsUpdate), a subida só acontece quando um objeto não parado do mesmo
 // shader passar por FULL. As do jogo para parados são montadas uma vez antes do primeiro desenho.

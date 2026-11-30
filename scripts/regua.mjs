@@ -11,6 +11,7 @@ import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir, loadavg } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { porLugarDe, conferirMetas } from './regua-calculo.mjs'
 
 const AQUI = dirname(fileURLToPath(import.meta.url))
 const url = process.argv[2] || 'http://localhost:5195/'
@@ -47,6 +48,7 @@ if (!maquina.comparavel) console.log('ATENÇÃO: números absolutos desta rodada
 // o vigia de memória
 const amostras = []
 let derrubou = null
+let filho = null
 const vigia = setInterval(() => {
   const a = { t: Date.now(), livre: livrePct(), swap: swapMB(), chrome: chromeMedicaoMB() }
   amostras.push(a)
@@ -54,6 +56,8 @@ const vigia = setInterval(() => {
     derrubou = `memória livre ${a.livre}% < ${LIMITE_LIVRE}%`
     console.log('VIGIA:', derrubou, '- derrubando o Chrome da medição')
     sh('pkill -f maresia-fluido-')
+    // o corredor esperaria cada passo até 25 min e a foto não tem prazo: ele sai junto
+    if (filho) filho.kill('SIGTERM')
   }
 }, 2000)
 
@@ -73,7 +77,8 @@ writeFileSync(arqPassos, JSON.stringify(passos))
 
 const codigoFluido = await new Promise((resolve) => {
   const p = spawn(process.execPath, [join(AQUI, 'fluido.mjs'), url, arqPassos, arqBruto], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, RENDERIZADOR } })
-  p.stdout.on('data', (d) => process.stdout.write(d.toString().split('\n').filter((l) => l.startsWith('estado') || l.startsWith('foto') || l.startsWith('---')).map((l) => l.slice(0, 200) + '\n').join('')))
+  filho = p
+  p.stdout.on('data', (d) => process.stdout.write(d.toString().split('\n').filter((l) => l.startsWith('estado') || l.startsWith('foto') || l.startsWith('---') || l.includes('esperando')).map((l) => l.slice(0, 200) + '\n').join('')))
   p.stderr.on('data', (d) => process.stderr.write(d))
   p.on('exit', resolve)
 })
@@ -104,32 +109,13 @@ const medidas = {
   heapJS_MB: inv.heapJS_MB ?? null,
   errosGPU,
 }
-const porLugar = Object.fromEntries(LUGARES.map((l) => [l, {
-  triangulos: cont[l]?.triangulos ?? null, chamadas: cont[l]?.chamadas ?? null,
-  p50_ms: trechos[l]?.p50 ?? null, acima50: trechos[l]?.acima50 ?? null,
-  fps: trechos[l]?.fps ?? null, p99_ms: trechos[l]?.p99 ?? null, max_ms: trechos[l]?.max ?? null,
-}]))
-
-// comparação com as metas
-const linhas = []
-let estourou = 0
-const conferir = (chave, valor, onde = '') => {
-  const meta = METAS[chave]
-  const ok = valor != null && valor <= meta.max
-  if (!ok) estourou++
-  linhas.push({ medida: meta.rotulo + (onde ? ` [${onde}]` : ''), valor, meta: `<= ${meta.max}`, ok })
-}
-for (const [chave, meta] of Object.entries(METAS)) {
-  if (chave.startsWith('_')) continue
-  if (SO_FOTOS && meta.porLugar) continue
-  if (meta.porLugar) for (const l of LUGARES) conferir(chave, porLugar[l][chave], l)
-  else conferir(chave, medidas[chave])
-}
+const porLugar = porLugarDe(LUGARES, cont, trechos)
+const { linhas, estourou } = conferirMetas(METAS, medidas, porLugar, LUGARES, { soFotos: SO_FOTOS })
 
 const completa = codigoFluido === 0 && !!bruto && !derrubou
 console.log(`\nRÉGUA ${RENDERIZADOR} ${url}${completa ? '' : '  (MEDIÇÃO INCOMPLETA' + (derrubou ? ': ' + derrubou : '') + ')'}`)
 for (const ln of linhas) console.log(`${ln.ok ? 'ok   ' : 'FALHA'}  ${ln.medida.padEnd(58)} ${String(ln.valor).padStart(10)}  ${ln.meta}`)
-console.log(`abertura até pronto ${estado.abrir_s} s; memória: pico do Chrome ${memoria.picoChromeMB} MB, menor livre ${memoria.menorLivrePct}%, swap +${memoria.swapCresceuMB} MB`)
+console.log(`abertura até pronto ~${estado.abrir_s} s (inclui ~4 a 6 s de espera do corredor); memória: pico do Chrome ${memoria.picoChromeMB} MB, menor livre ${memoria.menorLivrePct}%, swap +${memoria.swapCresceuMB} MB`)
 console.log('shaders', JSON.stringify(inv.shaders || {}), `| objetos ${inv.objetos}, blocos de cópias ${inv.blocosDeCopias}, materiais ${inv.materiais}, geometria no JS ${inv.geometriaNoJS_MB} MB`)
 if (excecoes) console.log(`${excecoes} exceção(ões) no console`)
 console.log(estourou ? `${estourou} meta(s) estourada(s)` : 'todas as metas passaram')

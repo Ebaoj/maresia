@@ -42,6 +42,8 @@ const chrome = spawn(CHROME, [
   '--enable-features=Vulkan,UseSkiaRenderer',
   // cronômetro de GPU sem o arredondamento de 100 µs do Chrome (só para medir)
   '--enable-webgpu-developer-features',
+  // heap de JS exato (sem isso, performance.memory devolve o valor arredondado em faixas)
+  '--enable-precise-memory-info',
   `--remote-debugging-port=${PORTA}`, `--user-data-dir=${perfil}`,
   `--window-size=${LARG},${ALT}`, 'about:blank',
 ], { stdio: 'ignore', detached: true })

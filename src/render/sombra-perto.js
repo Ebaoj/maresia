@@ -123,7 +123,9 @@ export class SombraPerto {
       sc.near = 1; sc.far = DIST_LUZ + PROFUNDIDADE
       sc.updateProjectionMatrix()
     }
-    const texel = texelM(tam, res)
+    // o texel do mapa de verdade: no WebGPU ele pode ter ficado no tamanho em que nasceu (acima), e com o do cfg o viés
+    // normal dobrava e a grade de alinhamento caía em meio texel (revisão da leve-f1)
+    const texel = texelM(tam, luz.shadow.mapSize.x)
     this._dir.copy(dirLuz).normalize()
     // grade presa ao centro do quadro anterior (sombra-luz.js): o sol girando não faz a borda piscar (pisca 22/10/2026)
     alinharAoTexel(centro, this._dir, texel, this._centro, this._ancora)
