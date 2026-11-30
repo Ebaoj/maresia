@@ -107,9 +107,16 @@ export class SombraPerto {
     const sc = luz.shadow.camera
     const tam = Math.max(8, m.sombraPertoTamanho ?? 48)
     const res = m.sombraPertoResolucao ?? 1024
-    if (luz.shadow.mapSize.x !== res) {
+    // WebGL: resolução nova, o mapa é refeito do zero, como sempre foi.
+    // WebGPU: a resolução vale só até o mapa existir. Trocar depois destrói a textura do mapa (descartando, ou pelo
+    // setSize do three) e, na r187, o grupo de ligações do passe principal (clonado por contexto de desenho) não é
+    // avisado e continua apontando para a textura destruída em todo quadro: "Destroyed texture ShadowDepthTexture
+    // used in a submit" e a placa recusa o desenho (leve-f1, cenário sombraPertoTrocaResolucao). O governador baixa
+    // a resolução quando o jogo pesa (degrau sombra-perto-leve); no WebGPU o alívio desse degrau fica com
+    // sombraPertoACada.
+    if (luz.shadow.mapSize.x !== res && (!this.W || !luz.shadow.map)) {
       luz.shadow.mapSize.set(res, res)
-      if (luz.shadow.map) { luz.shadow.map.dispose(); luz.shadow.map = null }
+      if (!this.W && luz.shadow.map) { luz.shadow.map.dispose(); luz.shadow.map = null }
     }
     if (sc.right !== tam / 2 || sc.far !== DIST_LUZ + PROFUNDIDADE) {
       sc.left = -tam / 2; sc.right = tam / 2; sc.top = tam / 2; sc.bottom = -tam / 2

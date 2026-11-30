@@ -627,6 +627,36 @@ export const cenarios = {
     return { ok, medidas, motivo: ok ? '' : erroGpu ? 'a placa recusou o desenho (erro de validação)' : 'cópia fora do lugar: um bloco desenhou com as matrizes do outro' }
   },
 
+  // [leve-f1 R1] (30/11/2026): "Destroyed texture [Texture "ShadowDepthTexture"] used in a submit". O governador
+  // baixa a sombra de perto para 512 quando o jogo pesa (governador.js, degrau sombra-perto-leve), e sombra-perto.js
+  // descartava o mapa ao trocar a resolução. No WebGPU o shader de quem recebe a sombra continuava lendo a textura
+  // descartada e a placa recusava o desenho. Troca a resolução e desenha uns quadros do jogo: nenhum erro de GPU.
+  async sombraPertoTrocaResolucao(m) {
+    if (!m.webgpu) return { ok: true, medidas: { pulado: 'só WebGPU' } }
+    const device = m.renderer.backend.device
+    const cfgM = m.cfg.mundo
+    const antes = { res: cfgM.sombraPertoResolucao, pausado: m.controle.pausado }
+    m.controle.pausado = true // só os quadros do teste, dentro do escopo de erro
+    const quadro = () => { m.renderer._nodes.nodeFrame.update(); m.passo(1 / 60, true) }
+    try {
+      for (let i = 0; i < 3; i++) quadro()
+      const erros = []
+      for (const res of [512, 1024, 512]) {
+        device.pushErrorScope('validation')
+        cfgM.sombraPertoResolucao = res
+        for (let i = 0; i < 4; i++) quadro()
+        const e = await device.popErrorScope()
+        if (e) erros.push(`${res}: ${e.message.slice(0, 120)}`)
+      }
+      const ok = erros.length === 0
+      return { ok, medidas: { erros }, motivo: ok ? '' : 'a placa recusou o desenho depois de trocar a resolução da sombra de perto' }
+    } finally {
+      cfgM.sombraPertoResolucao = antes.res
+      for (let i = 0; i < 2; i++) quadro()
+      m.controle.pausado = antes.pausado
+    }
+  },
+
   // Regressão KAN-68 (17/10/2026): no WebGPU a atualização do toque e da areia ficou desligada desde a fase 1
   // (main.js), mesmo depois de os passes estarem portados: sem pegada, sem rastro, e a malha fina da areia não
   // acompanhava o jogador. Marca a areia ao lado do jogador, avança uns quadros e confere que o buffer da areia
