@@ -383,7 +383,7 @@ export const PADRAO = {
     sombraPerto: true,
     sombraPertoTamanho: 48,     // metros de lado (48 m em 1024 = 4,7 cm por texel; o de longe dá 8,5)
     sombraPertoResolucao: 1024,
-    sombraPertoACada: 1,       // a cada quantos quadros o mapa de perto é refeito. 27/10/2026: 1 (era 2: a sombra de quem anda dava tranco a 30 Hz); custa +7,5% do quadro no SwiftShader, então o primeiro degrau do governador volta a 2
+    sombraPertoACada: 1,       // a cada quantos quadros o mapa de perto é refeito. 27/10/2026: 1 (era 2: a sombra de quem anda dava tranco a 30 Hz); custa +7,5% do quadro no SwiftShader; desde 30/11/2026 o governador não volta mais a 2 (dava tranco e pisca)
     cacheSombraFatias: 6,       // fluido 23/10/2026 (render/cache-sombra-gpu.js): o mapa novo dos parados é desenhado em tantas fatias, uma por quadro, e só então troca (1 = de uma vez, como antes; WebGPU)
     sombraPertoRecorte: true,   // fluido 22/10/2026 (render/sombra-perto-recorte.js): o bloco grande de cópias entra no mapa de perto só com as cópias da janela (WebGPU)
     sombraPertoBorda: 0.12,     // fração da janela de perto em que ela se mistura com a de longe

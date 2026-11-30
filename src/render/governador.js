@@ -6,9 +6,11 @@
 // não o intervalo do requestAnimationFrame. O intervalo anda preso ao vsync: a 60 Hz nunca fica abaixo de 16,7 ms, e
 // a condição de subir (p50 < 0,85 x orçamento) nunca era verdadeira: cada degrau que descia ficava até recarregar a
 // página (docs/relatorio-visual.md, 1.1). O intervalo só serve de relógio (janela, esperas) e para notar a pausa.
-//   - a RESOLUÇÃO é a última coisa a cair. Antes dela só o que o olho quase não vê: sombra de perto mais leve,
-//     distância de desenho, LOD, sombra de perto. A pincelada em meia, o desfoque e a estabilização NÃO estão mais na
-//     escada: trocavam o caráter da imagem num quadro (e sem a estabilização o pisca de linha fina voltava);
+//   - a RESOLUÇÃO é a última coisa a cair. Antes dela só o que o olho quase não vê: distância de desenho e LOD. A
+//     pincelada em meia, o desfoque e a estabilização NÃO estão mais na escada: trocavam o caráter da imagem num quadro
+//     (e sem a estabilização o pisca de linha fina voltava). A sombra de perto também saiu (30/11/2026): a cada 2
+//     quadros ela dava tranco e piscava (0,029% contra 0,019% girando a câmera) e, desligada, toda sombra passava ao
+//     mapa de longe, grosso (borda em escada mudando de lugar, a sombra do personagem fervendo);
 //   - desce só com o p95 caro SUSTENTADO (janela de ~2 s, julgada a cada 250 ms, por `sustentarMs` seguidos). Quadro
 //     acima de 100 ms (travada, troca de aba) não entra na janela: pico não derruba nada;
 //   - degrau de resolução só desce quando o p50 também não tem folga (p50 > orçamento x semFolgaP50); piso de pixel
@@ -34,10 +36,8 @@ const GANHO_ESQUECER_MS = 30000 // o ganho medido de uma descida vale menos com 
 // (só nos degraus de resolução). `emergencia`: só com o quadro realmente estourado.
 export const DEGRAUS = [
   { nome: 'cheio', chaves: {} },
-  { nome: 'sombra-perto-leve', chaves: { 'mundo.sombraPertoResolucao': 512, 'mundo.sombraPertoACada': 2 } },
   { nome: 'distancia', chaves: { 'desempenho.cortePx': 6, 'pessoas.ate': 260, 'marcos.distDetalhe': 110 } },
   { nome: 'lod', chaves: { 'arvores.lodPerto': 40, 'arvores.lodLonge': 55, 'arvores.lodBloco': 60, 'mundo.palhaPerto': 150 } },
-  { nome: 'sem-sombra-perto', chaves: { 'mundo.sombraPerto': false } },
   { nome: 'pixel-0.9', pixel: 0.9, chaves: {} },
   { nome: 'pixel-0.8', pixel: 0.8, chaves: {} },
   { nome: 'pixel-0.75', pixel: 0.75, chaves: {} },

@@ -1,4 +1,4 @@
-// O governador de qualidade (src/render/governador.js; escada desde 27/10/2026): corta sombra, distância e LOD
+// O governador de qualidade (src/render/governador.js; escada desde 27/10/2026): corta distância e LOD (a sombra de perto saiu da escada em 30/11/2026)
 // antes da resolução, pelo p95 sustentado do custo, piso de pixel 0,75 fora de emergência, não oscila, e o teto de pixel da tela Retina (qualidade.js: tetoPixel).
 // Régua de custo (27/10/2026, visual/correcoes; docs/relatorio-visual.md 1.1): o governador media o intervalo do rAF,
 // que a 60 Hz nunca fica abaixo de 16,7 ms, e não subia mais (catraca); a escada desligava a estabilização, o desfoque e
@@ -28,11 +28,11 @@ describe('governador de qualidade (escada, 27/10/2026)', () => {
     expect(g.capPixel()).toBe(Infinity)
   })
 
-  it('p95 caro com p50 folgado: corta sombra, distância e LOD, mas nunca a resolução', () => {
+  it('p95 caro com p50 folgado: corta distância e LOD, mas nunca a resolução', () => {
     const g = new GovernadorQualidade()
     const trocas = correr(g, quadros({ p50: 13, p95: 30 }), 120000)
-    expect(trocas[0]).toBe('sombra-perto-leve')
-    expect(trocas).toContain('sem-sombra-perto')
+    expect(trocas[0]).toBe('distancia')
+    expect(trocas).toContain('lod')
     expect(trocas.some((n) => n.startsWith('pixel'))).toBe(false)
     expect(g.capPixel()).toBe(Infinity)
   })
@@ -94,7 +94,7 @@ describe('governador de qualidade (escada, 27/10/2026)', () => {
     const g = new GovernadorQualidade()
     const trocas = correr(g, quadros({ p50: 20, p95: 26 }), 200000)
     const iPix = trocas.findIndex((n) => n.startsWith('pixel'))
-    expect(iPix).toBeGreaterThan(trocas.indexOf('sem-sombra-perto'))
+    expect(iPix).toBeGreaterThan(trocas.indexOf('lod'))
     expect(g.capPixel()).toBe(0.75)
   })
 
@@ -116,6 +116,20 @@ describe('governador de qualidade (escada, 27/10/2026)', () => {
     expect(g.degrau).toBe(0)
   })
 
+  // 30/11/2026 (vídeo do Joabe no M1: sombras piscando e oscilando, parado e andando, em tudo). Pisca medido girando a
+  // câmera, pelo mesmo caminho, uma mudança por vez sobre o fundo da escada: sombra de perto a cada 2 quadros 0,029%
+  // contra 0,019% de todo quadro e 0,019% sem ela; desligada, toda sombra vem do mapa de longe (texel de 17 cm
+  // esticado pelo sol baixo: borda em escada mudando de lugar, a sombra do personagem fervendo). A sombra de perto
+  // não entra mais na escada: nem desligada, nem a cada 2 quadros, nem com resolução menor.
+  it('nenhum degrau mexe na sombra de perto', () => {
+    for (const d of DEGRAUS) {
+      for (const k of Object.keys(d.chaves)) expect(k.startsWith('mundo.sombraPerto')).toBe(false)
+    }
+    const g = new GovernadorQualidade()
+    correr(g, quadros({ p50: 30, p95: 40 }), 300000)
+    expect(Object.keys(g.ajustes()).filter((k) => k.startsWith('mundo.sombraPerto'))).toEqual([])
+  })
+
   it('troca de aba (dt enorme) zera a janela e não conta como caro', () => {
     const g = new GovernadorQualidade()
     expect(correr(g, () => 1000, 60000)).toEqual([])
@@ -128,8 +142,8 @@ describe('governador de qualidade (escada, 27/10/2026)', () => {
     aplicarDegrau(cfg, g, base)
     g.degrau = 4
     aplicarDegrau(cfg, g, base)
-    expect(cfg.mundo.sombraPertoResolucao).toBe(512)
-    expect(cfg.mundo.sombraPerto).toBe(false)
+    expect(cfg.mundo.sombraPertoResolucao).toBe(1024) // 30/11/2026: a escada não mexe na sombra de perto
+    expect(cfg.mundo.sombraPerto).toBe(true)
     expect(cfg.estilo.dof).toBe(true)
     expect(cfg.estilo.estabilizar).toBe(0.85)
     expect(cfg.desempenho.cortePx).toBe(6)
@@ -147,8 +161,8 @@ describe('transição dos números da escada (0,5 s)', () => {
     aplicarDegrau(cfg, g, base, tr)
     g.degrau = 4
     aplicarDegrau(cfg, g, base, tr)
-    expect(cfg.mundo.sombraPertoResolucao).toBe(512)
-    expect(cfg.mundo.sombraPerto).toBe(false)
+    expect(cfg.mundo.sombraPertoResolucao).toBe(1024) // 30/11/2026: a escada não mexe na sombra de perto
+    expect(cfg.mundo.sombraPerto).toBe(true)
     expect(cfg.desempenho.cortePx).toBe(3) // ainda não andou
     const vistos = new Set()
     for (let k = 0; k < 30; k++) { tr.avancar(cfg, 1 / 60); vistos.add(cfg.arvores.lodBloco) }
