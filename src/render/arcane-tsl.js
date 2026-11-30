@@ -258,43 +258,18 @@ function criarClasse(W) {
 // a matriz de cada cópia sempre como atributo de vértice (o caminho que o three usa para muitas cópias). Com a
 // lista em uniform (o caminho dele para poucas), cada objeto ganhava um nome de lista próprio no código do shader,
 // nenhum programa era reaproveitado e o WebGPU compilava um programa de vértice por objeto: 638 no Mac (11 s no
-// primeiro quadro) e minutos na placa NVIDIA do Linux (KAN-68, R7). Um buffer por objeto (o mesmo no desenho e na
-// sombra), reenviado quando a matriz ou a cor mudam. A conferência é antes de cada desenho do objeto
-// (OnBeforeObjectUpdate): por quadro (OnBeforeFrameUpdate, como a instance() do three 0.186) a cópia nova só ia para
-// a placa no quadro seguinte, e um segundo desenho no mesmo quadro saía com as matrizes velhas (cenários
-// copiasQueCrescem e sombrasCopias, KAN-70 T5).
-const buffersCopias = new WeakMap()
+// primeiro quadro) e minutos na placa NVIDIA do Linux (KAN-68, R7).
+// Desde a r187 (leve-f1, 30/11/2026) o three divide o shader entre blocos de cópias com o mesmo material e liga as
+// matrizes do objeto DESENHADO na hora do desenho (referenceAttribute). Até a r186 o shader era de um objeto só, e
+// este nó prendia o buffer do objeto para o qual o shader foi montado: na r187 os outros blocos desenhavam com as
+// matrizes dele, e um bloco com mais cópias que esse buffer fazia a placa recusar o quadro inteiro (tela preta de
+// 29/11, cenário copiasDeQuantidadesDiferentes). A matriz e a cor vêm da instanceMatrix e da instanceColor do
+// objeto desenhado, que o three reenvia antes de cada desenho quando mudam (cenários copiasQueCrescem e
+// sombrasCopias, KAN-70 T5).
 export function matrizInstancia(W, object) {
-  const attr = object.instanceMatrix
-  let b = buffersCopias.get(object)
-  if (!b || b.attr !== attr) {
-    b = { attr, mat: new W.InstancedInterleavedBuffer(attr.array, 16, 1), cor: null, corAttr: null }
-    buffersCopias.set(object, b)
-  }
-  if (object.instanceColor && b.corAttr !== object.instanceColor) {
-    b.corAttr = object.instanceColor
-    b.cor = new W.InstancedBufferAttribute(object.instanceColor.array, 3)
-  }
-  // os nós das colunas ficam guardados com o buffer: cada nó cria a sua vista do buffer (InterleavedBufferAttribute)
-  // uma vez só. Nó novo a cada montagem do shader criava vista nova, o three achava que o atributo era novo e não
-  // reenviava o buffer, que já existia na placa: a cópia mudada depois da primeira montagem ficava no lugar velho
-  const dinamico = attr.usage === W.DynamicDrawUsage
-  if (!b.no || b.dinamico !== dinamico) {
-    const fn = dinamico ? W.instancedDynamicBufferAttribute : W.instancedBufferAttribute
-    b.no = W.mat4(fn(b.mat, 'vec4', 16, 0), fn(b.mat, 'vec4', 16, 4), fn(b.mat, 'vec4', 16, 8), fn(b.mat, 'vec4', 16, 12))
-    b.dinamico = dinamico
-  }
-  if (b.cor && b.corNoDe !== b.cor) {
-    b.corNo = W.vec3((object.instanceColor.usage === W.DynamicDrawUsage ? W.instancedDynamicBufferAttribute : W.instancedBufferAttribute)(b.cor, 'vec3', 3, 0))
-    b.corNoDe = b.cor
-  }
-  const no = b.no
-  const cor = b.cor ? b.corNo : null
-  W.OnBeforeObjectUpdate(() => {
-    if (b.mat.version !== b.attr.version) b.mat.version = b.attr.version
-    if (b.cor && b.cor.version !== b.corAttr.version) b.cor.version = b.corAttr.version
-  })
-  return { no, cor, buf: b.mat }
+  const no = W.referenceAttribute('instanceMatrix', 'mat4')
+  const cor = object.instanceColor ? W.vec3(W.referenceAttribute('instanceColor', 'vec3')) : null
+  return { no, cor }
 }
 
 // Material do WebGPU equivalente a um material que passou por pintar() (MeshToonMaterial do three)

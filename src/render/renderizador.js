@@ -184,8 +184,9 @@ function aceitaNo(no, lista, { material, objeto, conhecidos, propriedades }) {
   // luzes e sombras: cobertas por getLights/equals (mapa e tamanho do mapa de sombra); os uniforms delas são do renderGroup
   if (no.isAnalyticLightNode === true || no.isShadowBaseNode === true || no.isShadowNode === true || tipoDoNo(no) === 'LightsNode') return true
   const tipo = tipoDoNo(no)
-  // o OnBeforeObjectUpdate de matrizInstancia (arcane-tsl.js) só alinha a versão do buffer de cópias com a da
-  // instanceMatrix/instanceColor, e a versão dessas o equals() confere: mudou, FULL, e o updateBefore roda.
+  // evento antes de cada objeto em bloco de cópias (até a r186, o de matrizInstancia, arcane-tsl.js, que alinhava a
+  // versão do buffer de cópias com a da instanceMatrix/instanceColor): a versão dessas o equals() confere: mudou,
+  // FULL, e o updateBefore roda.
   if (tipo === 'EventNode') {
     return lista === 'before' && no.eventType === 'beforeObject' && objeto.isInstancedMesh === true
   }
