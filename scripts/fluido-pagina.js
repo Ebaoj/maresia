@@ -81,7 +81,7 @@ function instalarGanchos() {
   if (ganchos) return ganchos
   const g = m()
   const be = g.renderer.backend
-  if (!be.device || !be.device.features.has('timestamp-query')) return null
+  if (!be || !be.device || !be.device.features.has('timestamp-query')) return null
   be.trackTimestamp = true
   const rotulos = new Map()
   const nomes = new Map()
@@ -208,10 +208,14 @@ export async function andar({ trechos = [{ lugar: 'coluna', segundos: 12 }], cor
   g.cfg.fatia.travar = false
   const pausadoAntes = g.cfg.tempo.pausado
   g.cfg.tempo.pausado = horaPausada
-  // contadores de montagem de programa (shader novo no meio do jogo = tropeço)
-  const be = g.renderer.backend
-  let pipelines = 0
+  // contadores de montagem de programa (shader novo no meio do jogo = tropeço). No WebGL não há backend: conta o
+  // tamanho da lista de programas do WebGLRenderer
+  const be = g.renderer.backend || {}
   const cria = be.createRenderPipeline
+  if (!g.webgpu) window.__pipelinesNovos = 0
+  const programasGl = () => (g.renderer.info.programs || []).length
+  const novosGl0 = g.webgpu ? 0 : programasGl()
+  const novos = () => (g.webgpu ? (window.__pipelinesNovos || 0) : programasGl() - novosGl0)
   if (cria && !be.__contaPipeline) {
     be.__contaPipeline = true
     be.createRenderPipeline = function (...a) { window.__pipelinesNovos = (window.__pipelinesNovos || 0) + 1; return cria.apply(this, a) }
@@ -225,7 +229,7 @@ export async function andar({ trechos = [{ lugar: 'coluna', segundos: 12 }], cor
     await new Promise((r) => setTimeout(r, 1000))
     const tempos = []
     const tropecos = []
-    const p0 = window.__pipelinesNovos || 0
+    const p0 = novos()
     // o que pode tropeçar: o mapa dos parados refeito (cache da sombra do sol), a escolha do recorte de perto
     const cs = g.cacheSombra.stats
     const rc = g.cacheSombra.recorte?.stats
@@ -244,7 +248,7 @@ export async function andar({ trechos = [{ lugar: 'coluna', segundos: 12 }], cor
         tempos.push(dt)
         const ds = cs.refeitos - sombraAntes, dr = (rc ? rc.refeitos : 0) - recorteAntes
         sombraAntes = cs.refeitos; recorteAntes = rc ? rc.refeitos : 0
-        if (dt > 50) tropecos.push({ t: +((agora - (fim - t.segundos * 1000)) / 1000).toFixed(2), ms: +dt.toFixed(1), pipelines: (window.__pipelinesNovos || 0) - p0, sombra: ds, recorte: dr })
+        if (dt > 50) tropecos.push({ t: +((agora - (fim - t.segundos * 1000)) / 1000).toFixed(2), ms: +dt.toFixed(1), pipelines: novos() - p0, sombra: ds, recorte: dr })
         g.cam.yaw += (t.giro ?? giro) * dt / 1000
         if (agora < fim) requestAnimationFrame(quadro)
         else resolve()
@@ -261,7 +265,7 @@ export async function andar({ trechos = [{ lugar: 'coluna', segundos: 12 }], cor
       trecho: typeof t.lugar === 'string' ? t.lugar : 'ponto', quadros: tempos.length, fps: +(1000 / media).toFixed(1),
       p50: pct(0.5), p90: pct(0.9), p99: pct(0.99), max: +s[s.length - 1].toFixed(1),
       acima33: tempos.filter((x) => x > 33.4).length, acima50: tropecos.length,
-      pipelinesNovos: (window.__pipelinesNovos || 0) - p0, tropecos: tropecos.slice(0, 20),
+      pipelinesNovos: novos() - p0, tropecos: tropecos.slice(0, 20),
       sombraRefeita: cs.refeitos - sombra0, recorteRefeito: (rc ? rc.refeitos : 0) - recorte0,
       motivos: Object.fromEntries(Object.entries(cs.motivos).map(([k, v]) => [k, v - (motivos0[k] || 0)]).filter(([, v]) => v)),
       tropecoComSombra: tropecos.filter((x) => x.sombra).length, msRefazerUltimo: +cs.msRefazer.toFixed(1),
@@ -275,10 +279,70 @@ export async function andar({ trechos = [{ lugar: 'coluna', segundos: 12 }], cor
 // chamadas e triângulos de UM quadro (o three só zera a contagem no laço dele, que o jogo não usa)
 export function contagens() {
   const g = m()
-  g.renderer.info.reset()
-  passoQuadro()
-  const info = g.renderer.info.render
-  return { chamadas: info.drawCalls, triangulos: info.triangles }
+  const info = g.renderer.info
+  const auto = info.autoReset
+  if (!g.webgpu) info.autoReset = false
+  try {
+    info.reset()
+    passoQuadro()
+    return { chamadas: g.webgpu ? info.render.drawCalls : info.render.calls, triangulos: info.render.triangles }
+  } finally {
+    info.autoReset = auto
+  }
+}
+
+// chamadas e triângulos de um quadro num dos lugares
+export async function contagensEm({ lugar }) {
+  await ir(lugar)
+  return { lugar, ...contagens() }
+}
+
+// O que o jogo ocupa depois de abrir (régua do épico leve, docs/specs/2026-11-30-leve-epico.md): tempos da abertura,
+// heap de JS, objetos, blocos de cópias, geometrias e o que elas guardam no JS, materiais, texturas, shaders e
+// pipelines montados. Só lê.
+export function inventario() {
+  const g = m()
+  const r = g.renderer
+  const geos = new Set(), mats = new Set(), texs = new Map()
+  let objetos = 0, malhas = 0, blocos = 0, copias = 0, triangulosMundo = 0, bytesCopias = 0
+  g.cena.traverse((o) => {
+    objetos++
+    if (!o.isMesh) return
+    malhas++
+    const n = o.isInstancedMesh ? o.count : 1
+    if (o.isInstancedMesh) {
+      blocos++
+      copias += n
+      bytesCopias += o.instanceMatrix.array.byteLength + (o.instanceColor ? o.instanceColor.array.byteLength : 0)
+    }
+    const geo = o.geometry
+    geos.add(geo)
+    const tri = geo.index ? geo.index.count / 3 : (geo.attributes.position ? geo.attributes.position.count / 3 : 0)
+    triangulosMundo += tri * n
+    for (const mt of [].concat(o.material)) {
+      if (!mt) continue
+      mats.add(mt)
+      for (const v of Object.values(mt)) if (v && v.isTexture && v.image) texs.set(v, (v.image.width || 0) * (v.image.height || 0) * 4)
+    }
+  })
+  let bytesGeo = 0
+  const vistos = new Set()
+  const somar = (arr) => { if (arr && !vistos.has(arr)) { vistos.add(arr); bytesGeo += arr.byteLength } }
+  for (const geo of geos) {
+    for (const a of Object.values(geo.attributes)) somar(a.isInterleavedBufferAttribute ? a.data.array : a.array)
+    if (geo.index) somar(geo.index.array)
+  }
+  const MB = (b) => Math.round(b / 1048576)
+  const pm = performance.memory || {}
+  const shaders = g.webgpu
+    ? { pipelines: r._pipelines.caches.size, vertice: r._pipelines.programs.vertex.size, fragmento: r._pipelines.programs.fragment.size, montagensGuardadas: r._nodes.nodeBuilderCache.size }
+    : { programas: (r.info.programs || []).length }
+  return {
+    tempos: window.__tempos, primeiroQuadroMs: window.__primeiroQuadroMs,
+    heapJS_MB: MB(pm.usedJSHeapSize || 0), objetos, malhas, blocosDeCopias: blocos, copias, geometrias: geos.size,
+    geometriaNoJS_MB: MB(bytesGeo), matrizesCopias_MB: MB(bytesCopias), materiais: mats.size, texturas: texs.size,
+    texturas_MB: MB([...texs.values()].reduce((s, x) => s + x, 0)), triangulosMundo: Math.round(triangulosMundo), shaders,
+  }
 }
 
 // nome de cada material do pós (para o perfil)
