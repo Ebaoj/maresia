@@ -23,7 +23,8 @@ const METAS = JSON.parse(readFileSync(join(AQUI, 'metas.json'), 'utf8'))
 
 const sh = (c) => { try { return execSync(c, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() } catch { return '' } }
 const livrePct = () => Number(sh("memory_pressure | awk -F': ' '/free percentage/ {gsub(\"%\",\"\",$2); print $2}'")) || 0
-const swapMB = () => Math.round(Number(sh("sysctl -n vm.swapusage | awk '{gsub(\"M\",\"\",$6); print $6}'")) || 0)
+// o sysctl escreve com a vírgula decimal do sistema ("used = 5377,31M")
+const swapMB = () => Math.round(Number(sh("sysctl -n vm.swapusage | awk '{print $6}'").replace('M', '').replace(',', '.')) || 0)
 const chromeMedicaoMB = () => {
   const pids = sh('pgrep -f maresia-fluido-').split('\n').filter(Boolean)
   if (!pids.length) return 0
