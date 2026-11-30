@@ -305,7 +305,7 @@ async function iniciar() {
 
   // governador (27/10/2026, perf-governador): escada de degraus sobre o perfil escolhido; a resolução é o último
   // degrau e, com ele ligado, a resolução dinâmica (que descia sozinha pelo p75) fica desligada: quem mexe no pixel
-  // ratio é só o governador, com piso de 0,75 fora de emergência
+  // ratio é só o governador, com piso de 0,85 (30/11/2026)
   const governador = cfg.desempenho.governador && !cfg.desempenho.qualidadeFixa
     ? new GovernadorQualidade({ orcamentoMs: cfg.desempenho.orcamentoQuadroMs })
     : null

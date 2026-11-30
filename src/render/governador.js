@@ -7,13 +7,15 @@
 // a condição de subir (p50 < 0,85 x orçamento) nunca era verdadeira: cada degrau que descia ficava até recarregar a
 // página (docs/relatorio-visual.md, 1.1). O intervalo só serve de relógio (janela, esperas) e para notar a pausa.
 //   - a RESOLUÇÃO é a última coisa a cair. Antes dela só o que o olho quase não vê: sombra de perto mais leve,
-//     distância de desenho, LOD, sombra de perto. A pincelada em meia, o desfoque e a estabilização NÃO estão mais na
-//     escada: trocavam o caráter da imagem num quadro (e sem a estabilização o pisca de linha fina voltava);
+//     distância de desenho, LOD. A pincelada em meia, o desfoque e a estabilização NÃO estão mais na escada: trocavam o
+//     caráter da imagem num quadro (e sem a estabilização o pisca de linha fina voltava). Desde 30/11/2026 a sombra de
+//     perto também não sai (sem ela toda sombra vem do mapa de longe, grosso: borda em escada mudando de lugar e a
+//     sombra do personagem fervendo) e a resolução para em 0,85 (abaixo disso o serrilhado pisca com a câmera andando);
 //   - desce só com o p95 caro SUSTENTADO (janela de ~2 s, julgada a cada 250 ms, por `sustentarMs` seguidos). Quadro
 //     acima de 100 ms (travada, troca de aba) não entra na janela: pico não derruba nada;
 //   - degrau de resolução só desce quando o p50 também não tem folga (p50 > orçamento x semFolgaP50); piso de pixel
-//     ratio 0,75; abaixo disso (0,65 e 0,5) só em emergência: p50 > orçamento x emergenciaP50 por
-//     `sustentarEmergenciaMs`;
+//     ratio 0,85, sem degrau de emergência abaixo dele (a regra de emergência, p50 > orçamento x emergenciaP50 por
+//     `sustentarEmergenciaMs`, continua valendo para degrau marcado `emergencia`);
 //   - sobe pela MESMA régua, com histerese: o custo previsto no degrau de cima (o de agora mais o ganho que a descida
 //     deu, medido quando a janela encheu depois dela e esquecido aos poucos, GANHO_ESQUECER_MS) tem de caber em orçamento x subirP95 (p95) e x subirP50 (p50)
 //     por `esperaSubirMs`; se descer menos de 20 s depois de subir, a espera dobra (até `esperaMaxMs`); descida mais
@@ -37,12 +39,8 @@ export const DEGRAUS = [
   { nome: 'sombra-perto-leve', chaves: { 'mundo.sombraPertoResolucao': 512, 'mundo.sombraPertoACada': 2 } },
   { nome: 'distancia', chaves: { 'desempenho.cortePx': 6, 'pessoas.ate': 260, 'marcos.distDetalhe': 110 } },
   { nome: 'lod', chaves: { 'arvores.lodPerto': 40, 'arvores.lodLonge': 55, 'arvores.lodBloco': 60, 'mundo.palhaPerto': 150 } },
-  { nome: 'sem-sombra-perto', chaves: { 'mundo.sombraPerto': false } },
   { nome: 'pixel-0.9', pixel: 0.9, chaves: {} },
-  { nome: 'pixel-0.8', pixel: 0.8, chaves: {} },
-  { nome: 'pixel-0.75', pixel: 0.75, chaves: {} },
-  { nome: 'pixel-0.65', pixel: 0.65, emergencia: true, chaves: {} },
-  { nome: 'pixel-0.5', pixel: 0.5, emergencia: true, chaves: {} },
+  { nome: 'pixel-0.85', pixel: 0.85, chaves: {} },
 ]
 
 export class GovernadorQualidade {

@@ -1,5 +1,5 @@
 // O governador de qualidade (src/render/governador.js; escada desde 27/10/2026): corta sombra, distância e LOD
-// antes da resolução, pelo p95 sustentado do custo, piso de pixel 0,75 fora de emergência, não oscila, e o teto de pixel da tela Retina (qualidade.js: tetoPixel).
+// antes da resolução, pelo p95 sustentado do custo, piso de pixel 0,85 e sem desligar a sombra de perto (30/11/2026), não oscila, e o teto de pixel da tela Retina (qualidade.js: tetoPixel).
 // Régua de custo (27/10/2026, visual/correcoes; docs/relatorio-visual.md 1.1): o governador media o intervalo do rAF,
 // que a 60 Hz nunca fica abaixo de 16,7 ms, e não subia mais (catraca); a escada desligava a estabilização, o desfoque e
 // passava a pincelada a meia resolução. Os testes "a 60 Hz ... volta ao cheio", "a escada não troca o caráter da
@@ -28,11 +28,11 @@ describe('governador de qualidade (escada, 27/10/2026)', () => {
     expect(g.capPixel()).toBe(Infinity)
   })
 
-  it('p95 caro com p50 folgado: corta sombra, distância e LOD, mas nunca a resolução', () => {
+  it('p95 caro com p50 folgado: alivia a sombra, corta distância e LOD, mas nunca a resolução', () => {
     const g = new GovernadorQualidade()
     const trocas = correr(g, quadros({ p50: 13, p95: 30 }), 120000)
     expect(trocas[0]).toBe('sombra-perto-leve')
-    expect(trocas).toContain('sem-sombra-perto')
+    expect(trocas).toContain('lod')
     expect(trocas.some((n) => n.startsWith('pixel'))).toBe(false)
     expect(g.capPixel()).toBe(Infinity)
   })
@@ -90,30 +90,43 @@ describe('governador de qualidade (escada, 27/10/2026)', () => {
     expect(subidas).toBeLessThanOrEqual(3)
   })
 
-  it('quadro caro de verdade (p50 20): a resolução é a última e para em 0,75', () => {
+  it('quadro caro de verdade (p50 20): a resolução é a última e para em 0,85', () => {
     const g = new GovernadorQualidade()
     const trocas = correr(g, quadros({ p50: 20, p95: 26 }), 200000)
     const iPix = trocas.findIndex((n) => n.startsWith('pixel'))
-    expect(iPix).toBeGreaterThan(trocas.indexOf('sem-sombra-perto'))
-    expect(g.capPixel()).toBe(0.75)
-  })
-
-  it('só com o orçamento estourado (p50 30) desce abaixo de 0,75', () => {
-    const g = new GovernadorQualidade()
-    correr(g, quadros({ p50: 30, p95: 40 }), 300000)
-    expect(g.capPixel()).toBe(0.5)
+    expect(iPix).toBeGreaterThan(trocas.indexOf('lod'))
+    expect(g.capPixel()).toBe(0.85)
   })
 
   it('sobe com folga sustentada, a resolução primeiro, e a espera dobra quando a subida não se sustenta', () => {
     const g = new GovernadorQualidade()
     correr(g, quadros({ p50: 20, p95: 26 }), 200000)
-    expect(g.capPixel()).toBe(0.75)
+    expect(g.capPixel()).toBe(0.85)
     const subidas = correr(g, quadros({ p50: 9, p95: 12 }), 12000)
-    expect(subidas[0]).toBe('pixel-0.8')
+    expect(subidas[0]).toBe('pixel-0.9')
     correr(g, quadros({ p50: 20, p95: 26 }), 8000)
     expect(g.esperaAtual).toBe(16000)
     correr(g, quadros({ p50: 9, p95: 12 }), 400000)
     expect(g.degrau).toBe(0)
+  })
+
+  // 30/11/2026 (vídeo do Joabe no M1: "fica oscilando com o personagem parado, andando, nos prédios, em tudo. piscando"):
+  // no fundo da escada o governador desligava a sombra de perto e baixava a resolução até 0,65. Sem a sombra de perto
+  // toda sombra vem do mapa de longe (texel de 17 cm, esticado pelo sol baixo): borda em escada que muda de lugar a
+  // cada vez que o mapa é refeito, e a sombra do próprio personagem fervendo. Com a resolução baixa, o serrilhado de
+  // detalhe fino pisca com a câmera andando (5x mais pisca a 0,75 que a 1, na gravação do jogo rodando).
+  it('nenhum degrau desliga a sombra de perto', () => {
+    for (const d of DEGRAUS) expect(d.chaves['mundo.sombraPerto']).not.toBe(false)
+    const g = new GovernadorQualidade()
+    correr(g, quadros({ p50: 30, p95: 40 }), 300000)
+    expect(g.ajustes()['mundo.sombraPerto']).not.toBe(false)
+  })
+
+  it('nem com o quadro estourado a resolução desce abaixo de 0,85', () => {
+    for (const d of DEGRAUS) if (d.pixel !== undefined) expect(d.pixel).toBeGreaterThanOrEqual(0.85)
+    const g = new GovernadorQualidade()
+    correr(g, quadros({ p50: 30, p95: 40 }), 300000)
+    expect(g.capPixel()).toBe(0.85)
   })
 
   it('troca de aba (dt enorme) zera a janela e não conta como caro', () => {
@@ -129,7 +142,7 @@ describe('governador de qualidade (escada, 27/10/2026)', () => {
     g.degrau = 4
     aplicarDegrau(cfg, g, base)
     expect(cfg.mundo.sombraPertoResolucao).toBe(512)
-    expect(cfg.mundo.sombraPerto).toBe(false)
+    expect(cfg.mundo.sombraPerto).toBe(true) // 30/11/2026: nenhum degrau desliga a sombra de perto
     expect(cfg.estilo.dof).toBe(true)
     expect(cfg.estilo.estabilizar).toBe(0.85)
     expect(cfg.desempenho.cortePx).toBe(6)
@@ -148,7 +161,7 @@ describe('transição dos números da escada (0,5 s)', () => {
     g.degrau = 4
     aplicarDegrau(cfg, g, base, tr)
     expect(cfg.mundo.sombraPertoResolucao).toBe(512)
-    expect(cfg.mundo.sombraPerto).toBe(false)
+    expect(cfg.mundo.sombraPerto).toBe(true) // 30/11/2026: nenhum degrau desliga a sombra de perto
     expect(cfg.desempenho.cortePx).toBe(3) // ainda não andou
     const vistos = new Set()
     for (let k = 0; k < 30; k++) { tr.avancar(cfg, 1 / 60); vistos.add(cfg.arvores.lodBloco) }
