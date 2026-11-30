@@ -11,6 +11,7 @@ import { spawn } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { reprovam as filtrarReprovam } from './console-reprova.mjs'
 
 const url = process.argv[2] || 'http://localhost:5195/'
 const ORDEM = ['semErros', 'pesParados', 'poseCongelada', 'meiaVolta', 'meiaVoltaRapida', 'meiaVoltaInterrompida',
@@ -137,10 +138,8 @@ try {
       console.log(quebrados.valor)
     }
 
-    // o console: o Chrome pede o favicon sozinho e a fonte do Google às vezes não entra
-    const externos = ['favicon.ico', 'fonts.googleapis.com', 'fonts.gstatic.com', 'localStorage']
-    const reprovam = avisos.filter((a) => !externos.some((e) => a.includes(e)))
-      .filter((a) => a.startsWith(('[error]', '[exceção]', '[log error]')) || a.includes('sem saída de luz') || a.includes('não compilaram') || a.includes('Congelado e movido'))
+    // o console (o filtro e o que fica de fora estão em scripts/console-reprova.mjs, com teste)
+    const reprovam = filtrarReprovam(avisos)
     console.log(`--- console: ${reprovam.length ? 'REPROVA' : 'limpo'} ---`)
     for (const a of reprovam.slice(0, 12)) console.log('   ' + a)
     if (reprovam.length) falhas++
