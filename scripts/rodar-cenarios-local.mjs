@@ -15,7 +15,7 @@ import { reprovam as filtrarReprovam } from './console-reprova.mjs'
 
 const url = process.argv[2] || 'http://localhost:5195/'
 const ORDEM = ['semErros', 'pesParados', 'poseCongelada', 'meiaVolta', 'meiaVoltaRapida', 'meiaVoltaInterrompida',
-  'sentarLevantar', 'copiasUnicas', 'copiasQueCrescem', 'sombrasCopias', 'pegadasNaAreia',
+  'sentarLevantar', 'copiasUnicas', 'copiasQueCrescem', 'copiasDeQuantidadesDiferentes', 'sombrasCopias', 'pegadasNaAreia',
   'propriedadeEmJogo', 'programasReaproveitados', 'semRecompilarParado']
 const cenarios = process.argv[3] ? process.argv[3].split(',').filter(Boolean) : ORDEM
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'

@@ -556,6 +556,63 @@ export const cenarios = {
     return { ok, medidas, motivo: ok ? '' : 'cópia que nasceu depois do primeiro desenho saiu fora do lugar' }
   },
 
+  // [leve-f1 R3] (30/11/2026): a r187 passou a dividir o shader entre blocos de cópias com o mesmo material e a
+  // ligar as matrizes de cada bloco na hora do desenho. Um bloco de 6 cópias desenhado com as matrizes de um de 2
+  // dá "Instance range (first: 0, count: 6) requires a larger buffer (384) than the bound buffer size (128)" e a
+  // placa recusa o quadro inteiro (tela preta). Dois blocos do mesmo material, de 2 e de 6 cópias, cada cópia num
+  // lugar conhecido: todas as 8 têm de aparecer, e a placa não pode acusar erro.
+  async copiasDeQuantidadesDiferentes(m) {
+    const THREE = await import('three')
+    const { pintar } = await import('/src/materiais.js')
+    const r = m.renderer
+    const W = m.gpu?.W || null
+    if (m.webgpu && !W) return { ok: false, motivo: 'modo webgpu sem maresia.gpu (módulo e troca de materiais do jogo)' }
+    const cena = new THREE.Scene()
+    cena.add(new THREE.AmbientLight('#ffffff', 3))
+    const mat = pintar(new THREE.MeshToonMaterial({ color: '#ff2020' }), 'teste-copias-quantidades')
+    const geo = new THREE.BoxGeometry(0.8, 0.8, 0.8)
+    // em cima 2 cópias (y = 0,9), embaixo 6 (y = -0,9); o de 2 entra primeiro na cena
+    const xs = [[-3, 3], [-3.5, -2.1, -0.7, 0.7, 2.1, 3.5]]
+    const ys = [0.9, -0.9]
+    for (let b = 0; b < 2; b++) {
+      const im = new THREE.InstancedMesh(geo, mat, xs[b].length)
+      xs[b].forEach((x, i) => im.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, ys[b], 0)))
+      im.frustumCulled = false
+      cena.add(im)
+    }
+    const cam = new THREE.OrthographicCamera(-4, 4, 2, -2, 0.1, 20)
+    cam.position.set(0, 0, 10)
+    cam.updateMatrixWorld()
+    const L = 64, A = 32
+    const rt = W ? new W.RenderTarget(L, A, { count: 2 }) : new THREE.WebGLRenderTarget(L, A)
+    if (W) { rt.textures[0].name = 'output'; rt.textures[1].name = 'gLuz'; m.gpu.preparar(cena) }
+    const cor = r.getClearColor(new THREE.Color()), alfa = r.getClearAlpha()
+    const device = W ? r.backend.device : null
+    if (device) device.pushErrorScope('validation')
+    r.setRenderTarget(rt)
+    if (W) r.setMRT(W.mrt({ output: W.output, gLuz: W.vec4(0, 0, 0, 1) }))
+    r.setClearColor(0x000000, 1)
+    r.clear()
+    r.render(cena, cam)
+    if (W) r.setMRT(null)
+    const erroGpu = device ? await device.popErrorScope() : null
+    let px
+    if (W) px = await r.readRenderTargetPixelsAsync(rt, 0, 0, L, A)
+    else { px = new Uint8Array(L * A * 4); r.readRenderTargetPixels(rt, 0, 0, L, A, px) }
+    r.setRenderTarget(null)
+    r.setClearColor(cor, alfa)
+    rt.dispose()
+    // ponto (x, y) da cena -> pixel; no WebGPU a linha 0 fica em cima, no WebGL embaixo
+    const vermelho = (x, y) => {
+      const c = Math.min(L - 1, Math.round((x + 4) / 8 * L)), yN = y / 2
+      const l = Math.min(A - 1, Math.round(W ? (1 - yN) / 2 * A : (yN + 1) / 2 * A))
+      return px[(l * L + c) * 4]
+    }
+    const medidas = { duas: xs[0].map((x) => vermelho(x, ys[0])), seis: xs[1].map((x) => vermelho(x, ys[1])), erroGpu: erroGpu ? erroGpu.message.slice(0, 160) : null }
+    const ok = !erroGpu && [...medidas.duas, ...medidas.seis].every((v) => v > 20)
+    return { ok, medidas, motivo: ok ? '' : erroGpu ? 'a placa recusou o desenho (erro de validação)' : 'cópia fora do lugar: um bloco desenhou com as matrizes do outro' }
+  },
+
   // Regressão KAN-68 (17/10/2026): no WebGPU a atualização do toque e da areia ficou desligada desde a fase 1
   // (main.js), mesmo depois de os passes estarem portados: sem pegada, sem rastro, e a malha fina da areia não
   // acompanhava o jogador. Marca a areia ao lado do jogador, avança uns quadros e confere que o buffer da areia
