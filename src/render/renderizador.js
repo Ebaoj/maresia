@@ -17,8 +17,20 @@ import { geracaoTexturas } from '../globais.js'
 let W = null // o módulo three/webgpu, no modo webgpu
 let renderizador = null
 
+// WebGPU como padrão (01/12/2026): o jogo pede o WebGPU, mas navegador sem ele (sem navigator.gpu, sem adaptador ou
+// com o pedido falhando) cai no WebGL em vez de abrir em tela preta. A escolha não volta para o cfg: o painel salvo
+// não grava 'webgl' por causa de um navegador sem WebGPU.
+export async function escolherRenderizador(pedido, gpu = globalThis.navigator?.gpu) {
+  if (pedido !== 'webgpu') return 'webgl'
+  try {
+    if (gpu && await gpu.requestAdapter()) return 'webgpu'
+  } catch { /* sem driver ou bloqueado: WebGL */ }
+  console.warn('WebGPU indisponível neste navegador: o jogo abre no WebGL')
+  return 'webgl'
+}
+
 export async function criarRenderizador(cfg, canvas) {
-  if (cfg.desempenho.renderizador === 'webgpu') {
+  if (await escolherRenderizador(cfg.desempenho.renderizador) === 'webgpu') {
     // o three/webgpu do 0.170 é um pacote separado do three (outra cópia do núcleo); a cena continua
     // sendo do three, e o renderizador lê os objetos pelas marcas (isMesh, isTexture...)
     // desde a r171 as funções do TSL (Fn, vec3, uniform...) vêm de three/tsl e não mais de three/webgpu: o resto do
