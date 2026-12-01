@@ -16,6 +16,7 @@ import { fatorGradacaoTsl } from './gradacao-final.js'
 import { ProfundidadeGpu } from './profundidade-gpu.js'
 import { EstabilizarGpu } from './estabilizar-gpu.js'
 import { SmaaGpu } from './smaa-gpu.js'
+import { AmpliarGpu } from './ampliar-gpu.js'
 
 export class AranhaversoGpu {
   constructor(renderer, cena, camera, cfg, globais) {
@@ -87,6 +88,10 @@ export class AranhaversoGpu {
     this.estab = new EstabilizarGpu(W, b.uEstab, (no) => this.material(no), T.prof, uvGL)
     // antisserrilhado (smaa-gpu.js): o mesmo lugar da cadeia que no WebGL
     this.smaa = new SmaaGpu(W, (no) => this.material(no), uvGL)
+    // ampliar com qualidade (ampliar-gpu.js): com menos pixels que a tela, a tela final sai pequena e o FSR 1 amplia;
+    // main.js escolhe o modo (render/ampliar.js) e põe em this.modoAmpliar
+    this.ampliar = new AmpliarGpu(W, (no) => this.material(no))
+    this.modoAmpliar = null
     this.quad = new W.QuadMesh()
   }
 
@@ -116,6 +121,7 @@ export class AranhaversoGpu {
     this.dof.tamanho(w, h)
     this.estab.tamanho(w, h)
     this.smaa.tamanho(w, h)
+    this.ampliar.tamanho(w, h)
     this.base.rtPinturaAlvo = this.rtPintura // o tamanho (cheio ou meio) sai em atualizar() da base
     this.base.meiaPintura = null
     const tb = this.base.tamBrilho
@@ -193,7 +199,10 @@ export class AranhaversoGpu {
     const tom = r.toneMapping
     r.outputColorSpace = THREE.LinearSRGBColorSpace
     r.toneMapping = THREE.NoToneMapping
-    this.passo(this.matTela, null)
+    // ampliando (ampliar-gpu.js), a tela final vai para o alvo pequeno e o FSR 1 leva à tela cheia, sem conversão de cor
+    const pequeno = this.ampliar.alvo(this.modoAmpliar)
+    this.passo(this.matTela, pequeno)
+    if (pequeno) this.ampliar.desenhar(this, this.modoAmpliar)
     r.outputColorSpace = espaco
     r.toneMapping = tom
   }

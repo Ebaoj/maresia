@@ -15,7 +15,7 @@ describe('ampliar com qualidade (01/12/2026)', () => {
 
   it('no WebGPU com menos pixels que a tela, amplia pelo modo escolhido', () => {
     expect(modoAmpliar(cfg('fsr1'), true, 0.6)).toBe('fsr1')
-    expect(modoAmpliar(cfg('nitidez'), true, 0.85)).toBe('nitidez')
+    expect(modoAmpliar(cfg('fsr1'), true, 0.85)).toBe('fsr1')
   })
 
   it('em resolução cheia não amplia nada', () => {

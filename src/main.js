@@ -70,6 +70,7 @@ import { carregarAvo } from './jogador/avo.js'
 import { Aranhaverso } from './pos/aranhaverso.js'
 import { AranhaversoGpu } from './pos/aranhaverso-gpu.js'
 import { ResolucaoDinamica } from './render/resolucao-dinamica.js'
+import { modoAmpliar, pixelRatioTela } from './render/ampliar.js'
 import { GovernadorQualidade, aplicarDegrau, Transicao } from './render/governador.js'
 import { criarCustoQuadro } from './render/custo-quadro.js'
 import { instalarSombraLeve, procurarSombraLeve } from './render/simplificar.js'
@@ -314,12 +315,17 @@ async function iniciar() {
   if (governador) aplicarDegrau(cfg, governador, baseGovernador)
   const tetoGovernador = () => (governador ? governador.capPixel() : Infinity)
   let resolucao = 0
+  let ampliando = null
   function redimensionar() {
     resolucao = Math.min(escalaAtual(), tetoPixel(cfg), tetoGovernador())
-    renderer.setPixelRatio(resolucao)
+    // ampliar com qualidade (01/12/2026, render/ampliar.js): no WebGPU, abaixo de 1 a tela fica cheia, a cena e o pós
+    // desenham pequenos e o FSR 1 amplia; no WebGL (ou no modo bilinear) a tela é que fica pequena e o navegador estica
+    ampliando = modoAmpliar(cfg, webgpu, resolucao)
+    renderer.setPixelRatio(pixelRatioTela(ampliando, resolucao))
     renderer.setSize(innerWidth, innerHeight, false)
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
+    pos.modoAmpliar = ampliando
     pos.tamanho(innerWidth, innerHeight, resolucao)
   }
   redimensionar()
@@ -513,7 +519,8 @@ async function iniciar() {
       }
       if (transicaoGovernador.ativa) transicaoGovernador.avancar(cfg, real)
     }
-    if (!tamanhoTravado && Math.min(escalaAtual(), tetoPixel(cfg), tetoGovernador()) !== resolucao) {
+    const resolucaoQuer = Math.min(escalaAtual(), tetoPixel(cfg), tetoGovernador())
+    if (!tamanhoTravado && (resolucaoQuer !== resolucao || modoAmpliar(cfg, webgpu, resolucaoQuer) !== ampliando)) {
       const t0r = performance.now()
       redimensionar() // realoca os alvos do pós
       tele?.marcar('resolucao', performance.now() - t0r)
@@ -550,6 +557,7 @@ async function iniciar() {
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
+    pos.modoAmpliar = null // a foto justa desenha em tamanho cheio, sem ampliar
     pos.tamanho(w, h, 1)
   }
   window.maresia = { ferrovia: () => ferrovia, cfg, jogador, cena, renderer, cam, estatistica, pos, cacheSombra, sombraPerto, irPara, teclas, passo, controle, canvas, governador, telemetria: tele, pixelRatio: () => renderer.getPixelRatio(), toque, areia, fisica, interacoes, grama, lugares, particulas, fogareiros: FOGAREIROS, tamanhoFixo, resolucaoDinamica: dinamica, webgpu, atores: () => atores, pronto: Promise.allSettled(carregamentos), predios, quadras, recusa: RECUSA, frente, vida1932, pessoas, ocupacao1932: ocup1932, urubu, marcos1932,
