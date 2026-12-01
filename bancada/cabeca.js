@@ -108,7 +108,8 @@ void main() {
   // o rosto recebe a luz mais de frente (regra do Guilty Gear: sem sombra dura atravessando a cara)
   d = mix(d, 1.0, 0.22); // pele: a luz embrulha (a folha quase não tem sombra dura)
   if (rosto && f.y > 230.0 && f.y < 470.0) d = max(d, mix(d, 0.3, 0.6));
-  float luz = smoothstep(0.0, 0.08, d);
+  // pintura suave como a folha: um degradê largo (dá para ler a bochecha), com um degrau leve no terminador
+  float luz = 0.65 * smoothstep(-0.15, 0.7, d) + 0.35 * smoothstep(0.0, 0.06, d);
   vec3 pele = vec3(0.63, 0.35, 0.2), sombra = vec3(0.40, 0.19, 0.11);
   vec3 c = mix(sombra, pele, luz);
   c += vec3(0.07, 0.035, 0.02) * smoothstep(0.55, 0.75, d);
@@ -128,6 +129,8 @@ void main() {
     vec2 pt = cel + 0.25 + 0.5 * vec2(h21(cel + 3.1), h21(cel + 7.7));
     float zona = min(el(vec2(ax, f.y), vec2(72.0, 352.0), vec2(48.0, 26.0)), el(vec2(ax, f.y), vec2(0.0, 345.0), vec2(26.0, 22.0)));
     if (hs > 0.72 && zona < 1.0 && length(g - pt) < 0.13 + 0.06 * h21(cel + 1.3)) c = mix(c, c * vec3(0.78, 0.72, 0.7), 0.7 * (1.0 - zona));
+    // rubor da bochecha (avermelhado, largo)
+    c = mix(c, c * vec3(1.06, 0.9, 0.86), 0.55 * smoothstep(1.0, 0.0, el(vec2(ax, f.y), vec2(86.0, 385.0), vec2(42.0, 34.0))));
     // olheira quente embaixo do olho
     c = mix(c, c * vec3(0.88, 0.82, 0.82), 0.5 * smoothstep(1.0, 0.2, el(vec2(ax, f.y), vec2(72.0, 334.0), vec2(38.0, 12.0))));
     // sobrancelha: grossa, quase reta, afinando nas duas pontas, a de fora mais fina

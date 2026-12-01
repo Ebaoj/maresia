@@ -51,7 +51,7 @@ export const NUCA = curva([
   [470, 215], [495, 280], [515, 325], [530, 345],
 ])
 // quão chato é o rosto (expoente da superelipse da frente): 2 = redondo, maior = mais chato
-export const CHATO = curva([[95, 2], [180, 2.0], [260, 1.85], [330, 1.75], [400, 1.8], [460, 1.9], [530, 2]])
+export const CHATO = curva([[95, 2], [180, 2.0], [260, 1.85], [330, 1.85], [400, 2.1], [460, 2.2], [530, 2]])
 // largura lateral de cada saliência do perfil (meia largura, px): sobrancelha larga, nariz estreito, boca, queixo
 export const LARGO_BOSSA = curva([
   [240, 110], [262, 110], [285, 40], [300, 20], [330, 24], [350, 30], [368, 38], [384, 46], [395, 48], [412, 50],
@@ -64,8 +64,12 @@ export const MARCAS = [
   { fx: -70, py: 305, rx: 34, ry: 22, a: -11 },
   { fx: 70, py: 300, rx: 22, ry: 14, a: 6 }, // o globo do olho por baixo da pálpebra
   { fx: -70, py: 300, rx: 22, ry: 14, a: 6 },
-  { fx: 88, py: 352, rx: 34, ry: 30, a: 6 }, // maçã do rosto
-  { fx: -88, py: 352, rx: 34, ry: 30, a: 6 },
+  { fx: 88, py: 348, rx: 30, ry: 22, a: 7 }, // maçã do rosto
+  { fx: -88, py: 348, rx: 30, ry: 22, a: 7 },
+  { fx: 82, py: 398, rx: 46, ry: 48, a: 16 }, // a bochecha cheia de criança, entre a boca e a orelha
+  { fx: -82, py: 398, rx: 46, ry: 48, a: 16 },
+  { fx: 70, py: 462, rx: 40, ry: 26, a: 6 }, // a mandíbula redonda
+  { fx: -70, py: 462, rx: 40, ry: 26, a: 6 },
   { fx: 30, py: 384, rx: 15, ry: 11, a: 13 }, // asas do nariz, cheias
   { fx: -30, py: 384, rx: 15, ry: 11, a: 13 },
   { fx: 0, py: 366, rx: 20, ry: 14, a: 5 }, // a bola da ponta do nariz
