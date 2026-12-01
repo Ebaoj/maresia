@@ -39,7 +39,7 @@ function cabeca() {
 }
 // orelha: concha (frente, virada para fora) + casca de trás, coladas na borda; presa ao lado da cabeça
 function orelha(lado) {
-  const abre = 0.75 // quanto a orelha abre para fora (rad): a de abano
+  const abre = 0.42 // quanto a orelha abre para fora (rad): a de abano
   const ponto = (u, v, tras) => {
     const o = pontoOrelha(u, v)
     const borda = 1 - Math.pow(v, 10)
@@ -92,12 +92,12 @@ function pescoco() {
 }
 
 // ------------------------------------------------------------------ tinta: toon quente como a folha (sombra marrom-avermelhada)
-const U = { uSol: { value: new THREE.Vector3(0.35, 0.55, 0.75).normalize() }, uRosto: { value: 1 } }
+const U = { uSol: { value: new THREE.Vector3(0.35, 0.55, 0.75).normalize() }, uRosto: { value: 1 }, uOrelha: { value: 0 } }
 const VERT = `varying vec3 vN; varying vec3 vP; varying vec2 vUv; varying vec3 vR; varying vec3 vNR;
 void main() { vN = normalize(normalMatrix * normal); vec4 p = modelViewMatrix * vec4(position, 1.0); vP = p.xyz; vUv = uv;
   vR = position; vNR = normal; gl_Position = projectionMatrix * p; }`
 // o rosto: pintado em código no lugar medido na folha (coordenadas da folha: fx em relação ao centro, py)
-const FRAG = `uniform vec3 uSol; uniform float uRosto; varying vec3 vN; varying vec3 vP; varying vec2 vUv; varying vec3 vR; varying vec3 vNR;
+const FRAG = `uniform vec3 uSol; uniform float uRosto; uniform float uOrelha; varying vec3 vN; varying vec3 vP; varying vec2 vUv; varying vec3 vR; varying vec3 vNR;
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float el(vec2 p, vec2 c, vec2 r) { vec2 d = (p - c) / r; return dot(d, d); }
 void main() {
@@ -106,11 +106,21 @@ void main() {
   vec2 f = vec2(vR.x / ${S}, ${PY0}.0 - vR.y / ${S}); // fx (0 no meio, + para a esquerda dele), py
   bool rosto = uRosto > 0.5 && vNR.z > 0.15 && vR.z > 0.0;
   // o rosto recebe a luz mais de frente (regra do Guilty Gear: sem sombra dura atravessando a cara)
+  d = mix(d, 1.0, 0.22); // pele: a luz embrulha (a folha quase não tem sombra dura)
   if (rosto && f.y > 230.0 && f.y < 470.0) d = max(d, mix(d, 0.3, 0.6));
   float luz = smoothstep(0.0, 0.08, d);
   vec3 pele = vec3(0.63, 0.35, 0.2), sombra = vec3(0.40, 0.19, 0.11);
   vec3 c = mix(sombra, pele, luz);
   c += vec3(0.07, 0.035, 0.02) * smoothstep(0.55, 0.75, d);
+  if (uOrelha > 0.5) {
+    // orelha pintada pela concha: miolo fundo escuro, o C da anti-hélice claro, a hélice com a dobra marcada
+    float r = vUv.y, th = vUv.x * 6.2832;
+    c *= mix(0.62, 1.0, smoothstep(0.35, 0.62, r));
+    float anti = exp(-pow((r - 0.58) / 0.06, 2.0)) * smoothstep(-0.2, 0.6, cos(th));
+    c = mix(c, c * 1.25, 0.6 * anti);
+    if (abs(r - 0.8) < 0.025) c *= 0.7;
+    c *= 1.0 + 0.1 * smoothstep(0.84, 0.95, r);
+  }
   if (rosto) {
     float ax = abs(f.x);
     // sardas: poucas, pequenas e claras, pela maçã do rosto e pelo dorso do nariz
@@ -171,13 +181,14 @@ const VERTC = `uniform float uLarg; void main() { vec4 p = projectionMatrix * mo
   vec3 n = normalize(normalMatrix * normal); p.xy += normalize(n.xy) * uLarg * p.w * 0.0025; gl_Position = p; }`
 const FRAGC = `void main() { gl_FragColor = vec4(0.25, 0.11, 0.06, 1.0); }`
 const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG })
+const matOrelha = new THREE.ShaderMaterial({ uniforms: { ...U, uOrelha: { value: 1 }, uRosto: { value: 0 } }, vertexShader: VERT, fragmentShader: FRAG })
 const matC = new THREE.ShaderMaterial({ uniforms: { uLarg: { value: 1 } }, vertexShader: VERTC, fragmentShader: FRAGC, side: THREE.BackSide })
 const matArame = new THREE.MeshBasicMaterial({ color: 0x2a1a14, wireframe: true })
 
 const t0 = performance.now()
 const partes = [cabeca(), orelha(1), orelha(-1), pescoco()]
 const grupo = new THREE.Group()
-for (const g of partes) { grupo.add(new THREE.Mesh(g, mat)); if (!P.get('orto')) grupo.add(new THREE.Mesh(g, matC)) }
+for (const [k, g] of partes.entries()) { grupo.add(new THREE.Mesh(g, k === 1 || k === 2 ? matOrelha : mat)); if (!P.get('orto')) grupo.add(new THREE.Mesh(g, matC)) }
 cena.add(grupo)
 if (P.get('mascara')) { renderer.setClearColor(0x000000, 1); const b = new THREE.MeshBasicMaterial({ color: 0xffffff }); for (const m of grupo.children) m.material = b }
 // cabelo (gerado por cabelo-gerar.mjs)
@@ -235,7 +246,7 @@ let gira = false, luzGira = false
 document.querySelectorAll('[data-vista]').forEach((b) => b.onclick = () => { gira = false; vista(b.dataset.vista) })
 document.querySelector('[data-gira]').onclick = () => { gira = !gira }
 document.querySelector('[data-luz]').onclick = () => { luzGira = !luzGira }
-document.querySelector('[data-malha]').onclick = () => { for (const m of grupo.children) if (m.material !== matC) m.material = m.material === mat ? matArame : mat }
+document.querySelector('[data-malha]').onclick = () => { for (const m of grupo.children) if (m.material !== matC) { m.userData.mat ??= m.material; m.material = m.material === matArame ? m.userData.mat : matArame } }
 if (P.get('luz')) { const a = Number(P.get('luz')) * Math.PI / 180; U.uSol.value.set(Math.sin(a) * 0.8, 0.5, Math.cos(a) * 0.8).normalize() }
 if (P.get('foto')) document.getElementById('painel').style.display = 'none'
 if (orto) document.body.style.background = 'transparent'

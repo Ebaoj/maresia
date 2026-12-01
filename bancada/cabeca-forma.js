@@ -25,37 +25,37 @@ export function curva(pontos) {
   }
 }
 
-export const TOPO = 95, BASE = 516 // polos do crânio (sob o cabelo) e de baixo do queixo
+export const TOPO = 95, BASE = 530 // polos do crânio (sob o cabelo) e de baixo do queixo
 
 // perfil do rosto: o ponto mais à frente da pele, linha por linha (vista de perfil)
 export const PERFIL = curva([
   [95, 236], [110, 282], [130, 325], [160, 368], [190, 396], [220, 414], [245, 426], [262, 431], [280, 426],
   [298, 420], [318, 428], [340, 444], [358, 460], [368, 465], [378, 459], [386, 446], [392, 442], [400, 449],
   [410, 455], [418, 451], [425, 444], [432, 450], [440, 452], [452, 442], [465, 431], [478, 438], [490, 440],
-  [500, 434], [508, 418], [516, 380],
+  [500, 434], [509, 418], [518, 392], [525, 368], [530, 345],
 ])
 // o plano do rosto: o perfil sem nariz, boca e queixo (o que fica nas bochechas)
 export const PLANO = curva([
   [95, 236], [110, 282], [130, 325], [160, 368], [190, 396], [220, 414], [245, 424], [262, 424], [280, 418],
-  [300, 412], [330, 414], [360, 418], [390, 420], [420, 420], [450, 416], [470, 410], [490, 400], [505, 385], [516, 370],
+  [300, 412], [330, 414], [360, 418], [390, 420], [420, 420], [450, 416], [470, 410], [490, 400], [505, 385], [518, 368], [530, 345],
 ])
 // meia largura do crânio e do rosto (vista de frente, sem as orelhas)
 export const LARGURA = curva([
   [95, 0], [100, 40], [112, 78], [130, 104], [160, 122], [200, 131], [250, 133], [300, 131], [350, 126],
-  [400, 118], [440, 105], [470, 86], [492, 64], [506, 42], [516, 0],
+  [400, 118], [440, 105], [470, 86], [492, 66], [506, 52], [518, 38], [526, 22], [530, 0],
 ])
 // onde fica a maior largura em profundidade (o meio do anel) e a nuca (vista de perfil, crânio sob o cabelo)
-export const MEIO = curva([[95, 236], [200, 250], [400, 255], [470, 290], [516, 370]])
+export const MEIO = curva([[95, 236], [200, 250], [400, 255], [470, 290], [530, 345]])
 export const NUCA = curva([
   [95, 236], [105, 175], [125, 125], [160, 88], [200, 72], [250, 66], [300, 70], [350, 84], [400, 112], [440, 160],
-  [470, 215], [495, 280], [510, 335], [516, 370],
+  [470, 215], [495, 280], [515, 325], [530, 345],
 ])
 // quão chato é o rosto (expoente da superelipse da frente): 2 = redondo, maior = mais chato
-export const CHATO = curva([[95, 2], [180, 2.0], [260, 1.85], [330, 1.75], [400, 1.8], [460, 1.9], [516, 2]])
+export const CHATO = curva([[95, 2], [180, 2.0], [260, 1.85], [330, 1.75], [400, 1.8], [460, 1.9], [530, 2]])
 // largura lateral de cada saliência do perfil (meia largura, px): sobrancelha larga, nariz estreito, boca, queixo
 export const LARGO_BOSSA = curva([
-  [240, 110], [262, 110], [285, 40], [300, 18], [340, 22], [368, 30], [384, 42], [395, 46], [412, 50],
-  [430, 48], [445, 46], [465, 40], [485, 46], [500, 50], [516, 40],
+  [240, 110], [262, 110], [285, 40], [300, 20], [330, 24], [350, 30], [368, 38], [384, 46], [395, 48], [412, 50],
+  [430, 48], [445, 46], [465, 40], [485, 46], [500, 50], [530, 40],
 ])
 
 // cavidades e volumes do rosto (na vista de frente: fx relativo ao centro, py; a = profundidade em px, + para fora)
@@ -66,8 +66,11 @@ export const MARCAS = [
   { fx: -70, py: 300, rx: 22, ry: 14, a: 6 },
   { fx: 88, py: 352, rx: 34, ry: 30, a: 6 }, // maçã do rosto
   { fx: -88, py: 352, rx: 34, ry: 30, a: 6 },
-  { fx: 34, py: 388, rx: 16, ry: 12, a: 7 }, // asas do nariz
-  { fx: -34, py: 388, rx: 16, ry: 12, a: 7 },
+  { fx: 30, py: 384, rx: 15, ry: 11, a: 13 }, // asas do nariz, cheias
+  { fx: -30, py: 384, rx: 15, ry: 11, a: 13 },
+  { fx: 0, py: 366, rx: 20, ry: 14, a: 5 }, // a bola da ponta do nariz
+  { fx: 0, py: 395, rx: 10, ry: 5, a: -6 }, // embaixo da ponta (a columela entra)
+  { fx: 0, py: 470, rx: 60, ry: 30, a: 3 }, // o queixo arredondado
   { fx: 60, py: 428, rx: 12, ry: 12, a: -4 }, // cantos da boca
   { fx: -60, py: 428, rx: 12, ry: 12, a: -4 },
 ]
@@ -101,7 +104,7 @@ export function pontoCabeca(u, v) {
 export function pontoOrelha(u, v, lado) {
   // u: volta pela borda (0..1), v: do miolo (0) à borda (1), mais a casca de trás
   const th = u * Math.PI * 2
-  const a = 58, b = 38 // meia altura e meia largura em px (folha: 320..430 de altura, 175..255 de fundo)
+  const a = 64, b = 42 // meia altura e meia largura em px (folha: 320..430 de altura, 175..255 de fundo)
   const r = v
   let py = 375 - a * r * Math.cos(th)
   let sz = 218 - b * r * Math.sin(th) * (1 + 0.15 * Math.cos(th)) // mais larga em cima
