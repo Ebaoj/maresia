@@ -606,3 +606,83 @@ export async function conjuntoQueMuda({ lugar = 'coluna', segundos = 15, horaPau
   g.teclas.correr = false
   return { refeitos: g.cacheSombra.stats.refeitos - r0, motivos: g.cacheSombra.stats.motivos, muda: Object.fromEntries(Object.entries(conta).sort((a, b) => b[1] - a[1]).slice(0, 30)) }
 }
+
+// Quanto cada peça do mundo custa no quadro (30/11/2026, pedido do Joabe: "o que pesa, para eu decidir se fica, sai
+// ou refaço"). As peças são os filhos diretos da cena (e, nos grupos grandes, os filhos deles). Para cada peça:
+// triângulos e chamadas que ela põe no quadro (cena e sombras) e o tempo do quadro inteiro com ela escondida, contra o
+// quadro com tudo. Esconder é só visible = false e volta no fim. Remendos de cfg (variantes) medem o que não é objeto
+// (sombra de perto, pós). Tempo pelo mesmo cronômetro do custoPasses (leitura de 1 pixel antes e depois de K quadros).
+export async function custoPorPeca({ lugar = 'coluna', K = 6, largura = 1280, altura = 720, resolucao = 1, minTri = 20000, variantes = {} } = {}) {
+  const g = m()
+  const r = g.renderer
+  g.controle.pausado = true
+  g.cfg.tempo.pausado = true
+  r.setPixelRatio(resolucao)
+  r.setSize(largura, altura, false)
+  g.cam.camera.aspect = largura / altura
+  g.cam.camera.updateProjectionMatrix()
+  g.pos.tamanho(largura, altura, resolucao)
+  const Alvo = g.gpu ? g.gpu.W.RenderTarget : null
+  const tela = Alvo ? new Alvo(4, 4) : null
+  const ler = () => tela ? r.readRenderTargetPixelsAsync(tela, 0, 0, 1, 1) : Promise.resolve()
+  const cronometrar = async () => {
+    await ler()
+    const t0 = performance.now()
+    for (let i = 0; i < K; i++) passoQuadro()
+    await ler()
+    return (performance.now() - t0) / K
+  }
+  const mediana = async () => { const v = []; for (let i = 0; i < 3; i++) v.push(await cronometrar()); v.sort((a, b) => a - b); return v[1] }
+  const nomeDe = (o, i) => o.name || `${o.type}#${i}`
+  try {
+    if (lugar) await ir(lugar)
+    // as peças: filhos da cena; grupo com muitos filhos entra também quebrado em filhos
+    const pecas = []
+    g.cena.children.forEach((o, i) => {
+      pecas.push({ nome: nomeDe(o, i), o })
+      if (o.children.length >= 3 && o.children.length <= 60) o.children.forEach((f, j) => pecas.push({ nome: nomeDe(o, i) + ' / ' + nomeDe(f, j), o: f, dentro: true }))
+    })
+    // triângulos por peça num quadro (cena e sombra juntas), pela mesma contagem do three
+    const info = r.info
+    const upd = info.update
+    const dono = new Map()
+    for (const p of pecas) p.o.traverse((x) => { if (!dono.has(x) || p.dentro) dono.set(x, p) })
+    const topo = new Map(pecas.filter((p) => !p.dentro).map((p) => [p.o, p]))
+    for (const p of pecas) { p.tri = 0; p.chamadas = 0 }
+    info.update = function (o, count, inst) {
+      const t = o.isMesh ? inst * count / 3 : 0
+      const p = dono.get(o)
+      if (p) { p.tri += t; p.chamadas++ }
+      let a = o
+      while (a && a.parent !== g.cena) a = a.parent
+      const pt = a && topo.get(a)
+      if (pt && pt !== p) { pt.tri += t; pt.chamadas++ }
+      return upd.call(this, o, count, inst)
+    }
+    info.reset()
+    passoQuadro()
+    info.update = upd
+    const tudo = contagens()
+    const base = await mediana()
+    const res = []
+    for (const p of pecas) {
+      if (p.tri < minTri && p.chamadas < 20) continue
+      if (!p.o.visible) continue
+      p.o.visible = false
+      try { passoQuadro(); res.push({ peca: p.nome, tri: Math.round(p.tri), chamadas: p.chamadas, semElaMs: +(await mediana()).toFixed(1) }) } finally { p.o.visible = true }
+    }
+    const vars = []
+    for (const [nome, patch] of Object.entries(variantes)) {
+      const desfaz = remendar(patch)
+      try { for (let i = 0; i < 3; i++) passoQuadro(); vars.push({ variante: nome, ...contagens(), ms: +(await mediana()).toFixed(1) }) } finally { desfaz() }
+    }
+    const base2 = await mediana()
+    for (const x of res) x.ganhoMs = +(((base + base2) / 2) - x.semElaMs).toFixed(1)
+    res.sort((a, b) => b.ganhoMs - a.ganhoMs)
+    return { lugar, pixels: `${Math.round(largura * resolucao)}x${Math.round(altura * resolucao)}`, quadroMs: +base.toFixed(1), quadroMsFim: +base2.toFixed(1), ...tudo, pecas: res, variantes: vars }
+  } finally {
+    tela?.dispose()
+    dispatchEvent(new Event('resize'))
+    g.controle.pausado = false
+  }
+}

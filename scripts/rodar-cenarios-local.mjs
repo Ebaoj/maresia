@@ -18,7 +18,7 @@ const ORDEM = ['semErros', 'pesParados', 'poseCongelada', 'meiaVolta', 'meiaVolt
   'sentarLevantar', 'copiasUnicas', 'copiasQueCrescem', 'copiasDeQuantidadesDiferentes', 'sombrasCopias', 'sombraPertoTrocaResolucao', 'pegadasNaAreia',
   'propriedadeEmJogo', 'programasReaproveitados', 'semRecompilarParado']
 const cenarios = process.argv[3] ? process.argv[3].split(',').filter(Boolean) : ORDEM
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+import { CHROME, GPU_ARGS } from './chrome-local.mjs'
 const PORTA = 9333 + (Number(process.env.PORTA_EXTRA) || 0)
 
 const perfil = mkdtempSync(join(tmpdir(), 'maresia-cenarios-'))
@@ -28,7 +28,7 @@ const chrome = spawn(CHROME, [
   '--headless=new', '--no-sandbox',
   // o WebGPU precisa do Dawn: --enable-unsafe-webgpu libera o adaptador e o
   // --use-angle=metal usa a GPU de verdade da maquina (no Mac, o Dawn fala Metal)
-  '--enable-unsafe-webgpu', '--use-angle=metal',
+  '--enable-unsafe-webgpu', ...GPU_ARGS,
   '--enable-features=Vulkan,UseSkiaRenderer',
   `--remote-debugging-port=${PORTA}`, `--user-data-dir=${perfil}`,
   '--window-size=1280,720', 'about:blank',
