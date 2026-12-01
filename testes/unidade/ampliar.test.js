@@ -9,8 +9,9 @@ import { modoAmpliar, pixelRatioTela } from '../../src/render/ampliar.js'
 const cfg = (ampliar) => ({ desempenho: { ampliar } })
 
 describe('ampliar com qualidade (01/12/2026)', () => {
-  it('o padrão é o FSR 1', () => {
-    expect(PADRAO.desempenho.ampliar).toBe('fsr1')
+  // 01/12/2026 13:25: o Joabe achou a nitidez "esquisita, pontuda" no Mac; nitidez fora por ora, o FSR 1 fica como opção
+  it('o padrão é o bilinear de antes (o FSR 1 fica como opção)', () => {
+    expect(PADRAO.desempenho.ampliar).toBe('bilinear')
   })
 
   it('no WebGPU com menos pixels que a tela, amplia pelo modo escolhido', () => {

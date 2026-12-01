@@ -558,7 +558,7 @@ export const PADRAO = {
     qualidadeEscolhida: 'medio', // o perfil de partida do governador (?qualidade= muda; não é ajuste do painel)
     qualidadeFixa: false,  // true quando a URL fixou um perfil
     casasPorQuadro: 1,     // 25/10/2026: blocos de casas detalhadas montados por quadro (era 2: dois blocos num quadro davam ~650 ms na T4 depois do teleporte)
-    ampliar: 'fsr1',       // 01/12/2026 (render/ampliar.js, pos/ampliar-gpu.js): com resolução abaixo de 1 no WebGPU, a cena desenha pequena e o FSR 1 amplia para a tela cheia; 'bilinear' = o navegador estica, como era
+    ampliar: 'bilinear',   // 01/12/2026 (render/ampliar.js, pos/ampliar-gpu.js): 'fsr1' = com resolução abaixo de 1 no WebGPU, a cena desenha pequena e o FSR 1 amplia para a tela cheia; 'bilinear' = o navegador estica, como era. Padrão bilinear: o Joabe achou a nitidez "esquisita, pontuda" (realça folhas, areia e grão) e o quadro da praia não é limitado por pixels (0,6 e 0,75 deram 49 e 48 fps)
     resolucaoMin: 0.9,     // R1: menor escala que a resolução dinâmica aceita (0,9 = 72% da linha de 1,25; abaixo disso a retícula e o papel engrossam, docs/capturas/fluido/res-*.jpg)
     orcamentoQuadroMs: 16.7, // R1: orçamento de tempo de quadro da resolução dinâmica (60 Hz)
     cronometroGpu: true,   // 27/10/2026 (render/custo-quadro.js): no WebGL, o custo do quadro do governador usa também o cronômetro da placa (EXT_disjoint_timer_query_webgl2) quando existir; false: só a CPU
