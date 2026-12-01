@@ -17,23 +17,23 @@ export const PADRAO = {
     arcLuz: 0.72,          // acima disso, a faixa de luz; entre as duas, o meio-tom
     arcSuave: 0.08,        // largura da passagem entre as faixas
     arcPincel: 0.35,       // quanto a pincelada recorta a borda das faixas
-    arcCorSombra: '#6b7190', // sombra fria e dessaturada, com luz rebatida do céu (a #4f5fa8 saturava a areia de azul; direção de arte 17/10)
-    arcNivelSombra: 0.34,
+    arcCorSombra: '#6e6aa6', // sombra azul-violeta: fria ao meio-dia, violeta no fim de tarde (pacote de luz 01/12/2026; era #6b7190; a #4f5fa8 saturava a areia de azul, a #7a5a9e deixava o meio-dia lilás)
+    arcNivelSombra: 0.6,
     arcNivelMeio: 0.8,
     arcNivelLuz: 1.1,
     arcLinha: 0,           // contorno automático: o Arcane não tem (linha só desenhada na textura, em detalhe); 0,7 escurecia os troncos
     arcSaturacao: 1.05,
     arcGrao: 0.04,
-    arcContraste: 1.18,    // gradação: contraste (curva em S) e exposição, menos lavado
+    arcContraste: 1.0,    // gradação: contraste (curva em S) e exposição, menos lavado
     arcExposicao: 0.86,    // 3b: 0,93 deixava a imagem alta demais (chão estourado) contra a referência
-    arcTextura: 1.0,
+    arcTextura: 0,
     reflexoLente: 1.0,     // lens flare quando a câmera olha para o sol (fantasmas, faixa anamórfica, anel); 0 desliga
     arcRecorte: 0.6,       // luz de recorte quente nas bordas contra o sol
     arcAr: 2.0,            // profundidade de ar: o fundo se separa em camadas (multiplica névoa e maresia); 1,8 deixava o fundo tão nítido quanto a frente, 2,6 lavava tudo de bege (3b)
-    arcCeu: 1.0,           // céu pintado: pinceladas longas e nuvens de pincel (0 = céu liso)
+    arcCeu: 0,           // céu pintado: pinceladas longas e nuvens de pincel (0 = céu liso)
     arcCeuPintado: 1.0,    // o passe do céu: gradiente de verdade (azul no alto, quente no horizonte), nuvens em massas e halo pintado no sol (0 = o céu de antes)
     arcLuzEstrutura: 1.0,  // a luz: sombra que esfria sem mudar a cor do objeto, estrutura de valor e ar tingido pela hora (0 = a luz de antes)
-    arcGradeCal: 1.0,      // a gradação final: curva de contraste e saturação pela paleta "cal e sal" (0 = sem gradação)
+    arcGradeCal: 0,      // a gradação final: curva de contraste e saturação pela paleta "cal e sal" (0 = sem gradação)
     arcGradeContraste: 1.15,
     arcGradeSaturacao: 1.05,
     arcGradeSombraIni: 0.12,  // a curva da gradação: abaixo daqui, as sombras ganham 1,25 (gradacao-final.js)
@@ -43,14 +43,14 @@ export const PADRAO = {
     arcDouradaLuz: '#ffb36b',    // para onde a luz do sol puxa (3b: '#ff9d55' alaranjava tudo)
     arcDouradaSombra: '#5a4a8e', // para onde a sombra e a luz de céu puxam (conceito-sertão 2: sombra violeta no fim de tarde; era o azul '#36508a')
     arcDouradaAltura: 0.2,       // altura mínima da luz que faz sombra no auge da hora dourada (0,42 = sombra curta de antes)
-    arcDouradaContraste: 0.15,   // contraste extra no auge
+    arcDouradaContraste: 0.08,   // contraste extra no auge
     // 3b (revisão do orquestrador, alvo forte-1932-joabe): menos véu, céu petróleo, faixa de valor larga, sombra fria
     arcCeuTopo: '#1d4a86',       // azul fundo do alto do céu de dia (sertão, 21/10: azul, não mais petróleo '#1c4a63')
     arcCeuPetroleo: 0.85,        // quanto o alto do céu puxa para ele
     arcCeuRampa: 0.75,           // sertão: altura (seno) em que o azul fundo chega; perto do horizonte o céu fica desbotado e quente (0,45 era o céu petróleo do 3b)
     arcSertao: 1.0,              // sertão ao meio-dia: sombra curta, dura e escura (luz de céu mais fraca, faixa de sombra mais funda)
     arcArPoeira: 0.55,           // sertão: de dia a distância vai para a poeira clara e quente do horizonte (0,2 = o azul frio do item 6)
-    arcCeuPincel: 1.0,           // item 5: riscos de pincel seco, grão e banco de cúmulos no horizonte
+    arcCeuPincel: 0,           // item 5: riscos de pincel seco, grão e banco de cúmulos no horizonte
     arcCeuMeio: '#d3d9d0',       // a parada do meio do céu (azul claro esverdeado entre o horizonte e o alto)
     // céu de agosto em Fortaleza ao meio-dia (21/10/2026, pedido do Joabe): azul fundo, limpo e saturado da estação seca,
     // só um pouco mais claro no horizonte, pouca névoa. Entra com o sol alto (das ~9h às ~15h); a hora dourada e a noite
@@ -61,7 +61,7 @@ export const PADRAO = {
     arcCeuAzulHorizonte: '#dde8f0', // o horizonte: névoa clara, quase branca, de sal e sol (revisão 2: '#9cc3ea' saturava até o chão)
     arcCeuAzulRampa: 0.6,          // altura (seno) em que o azul fundo chega com o sol alto (0,32 dava azul chapado até o horizonte)
     arcCeuAzulAr: '#c3d5e5',       // a cor do ar na distância ao meio-dia (névoa clara e azulada)
-    arcCeuCumulos: 0.75,           // cúmulos redondos pintados rente ao horizonte ao meio-dia: fração das posições com nuvem
+    arcCeuCumulos: 0,           // cúmulos redondos pintados rente ao horizonte ao meio-dia: fração das posições com nuvem
     arcCeuCumulosTamanho: 1.2,     // tamanho deles
     nuvens: 70,                    // cúmulos de alísio no céu (quantos); vale ao recarregar
     nuvensVento: 4.0,              // velocidade com que vão para oeste, levados pelo alísio de leste (m/s)
@@ -70,14 +70,14 @@ export const PADRAO = {
     arcArClareia: 0.45,          // item 6: quanto o fundo clareia para a cor do ar (perspectiva atmosférica)
     arcPreto: 0.04,              // níveis: o que vira preto (conceito-sertão: escuro com cor, nunca preto; era 0,07)
     arcBranco: 0.94,             // níveis: o que vira branco (a cal ao sol)
-    arcSombraFria: 0.6,          // a luz do chão puxa para a do céu (sombra azul, não marrom)
+    arcSombraFria: 1.0,          // a luz do chão puxa para a do céu (sombra azul, não marrom)
     arcOclusao: 0.55,            // sombra de contato no visual Arcane
     // reboco envelhecido (item 4, src/mundo/desgaste.js) e quina clara (na tela)
     arcDesgaste: 1.0,            // manchas de caiação, escorridos, umidade, sujeira na base, reboco caído mostrando a pedra
     arcAresta: 0.7,              // quina gasta e clara (perto, até ~45 m)
     arcFx2d: 0,                  // item 7: traços de tinta verde e amarela e spray de retícula por cima (fx2d.js); 0 = desligado
     // pincelada na tela (src/pos/pintura.js): Kuwahara anisotrópico sobre a cor da cena, a superfície vira mancha de tinta
-    arcPintura: 0.85,       // força (0 desliga o passe e o custo); 0,85 desde a direção do sertão (21/10): modesto, objeto nítido
+    arcPintura: 0,       // força (0 desliga o passe e o custo); 0 desde o pacote de luz de 01/12/2026 (era 0,85: quase não mudava a imagem e custava metade do quadro)
     arcPinturaRaio: 2.5,    // raio da pincelada, em pixels CSS (x pixel ratio; não muda o custo). 27/10/2026: era 3 px da imagem, que mudava de tamanho com o Retina e o governador
     arcPinturaAniso: 1.0,   // quanto a pincelada se estica ao longo das bordas (menor = mais esticada)
     arcPinturaAnisoLimiar: 0.04, // 27/10/2026: gradiente (na raiz da cor) em que a pincelada já se estica toda; abaixo de ~1/3 disso ela fica redonda (no liso a direção é ruído)
@@ -87,7 +87,7 @@ export const PADRAO = {
     arcPinturaSuavizar: true, // 27/10/2026: borra o tensor de estrutura (gaussiana de 2 px) antes do Kuwahara: a direção do traço não ferve
     arcPinturaMeia: false,  // passe da pincelada em meia resolução (um quarto do custo, borda mais mole)
     arcPinturaAmostras: 5,  // grade de amostras: 4 (12 amostras), 5 (21, padrão desde 27/10/2026) ou 7 (37, mais limpo e mais caro)
-    arcTela: 0.05,          // trama da tela de pintura por cima de tudo
+    arcTela: 0,          // trama da tela de pintura por cima de tudo
     espessuraLinha: 1.3,
     limiarProfundidade: 0.07,
     limiarNormal: 0.55,
@@ -116,7 +116,7 @@ export const PADRAO = {
     focoDistancia: 140,    // (desfoque antigo, de 8 amostras na tela: só vale com a profundidade de campo desligada)
     // profundidade de campo (src/pos/profundidade.js, docs/profundidade-de-campo.md): o jogador nítido, a frente e o
     // fundo moles, desfoque pintado (caixa, sem bokeh). Raio em pixels de uma imagem de 720 de altura
-    dof: true,
+    dof: false,
     dofAutoFoco: true,     // o foco segue o jogador (distância da câmera até ele, suavizada); desligado = dofFocoManual
     dofFocoManual: 8,      // foco fixo (m), com o autofoco desligado
     dofFocoAjuste: 0,      // soma no foco (m): positivo põe o foco atrás do jogador
@@ -143,7 +143,7 @@ export const PADRAO = {
     pincelEscala: 0.6,
     oclusao: 0.3,          // cantos escurecem (pouco: o principal virou hachura, ver hachuraOclusao)
     raioOclusao: 1.4,
-    brilho: 0.7,           // lâmpadas, janelas e sol estouram em halo
+    brilho: 0,           // lâmpadas, janelas e sol estouram em halo
     limiarBrilho: 0.95,
     nevoaDensidade: 0.00076, // névoa em camadas, mais densa embaixo: a densidade é por unidade de jogo, e a praca descomprimida levou o centro a 1:1 (fator 2,88)
     nevoaQueda: 0.045,
@@ -511,7 +511,7 @@ export const PADRAO = {
     metalConcorda: 0.9,        // o realce só onde a normal miúda concorda com a da forma (cosseno; 0 = em toda parte)
     metalPincel: 0.06,         // pincelada da borda das faixas de luz no metal (o jogo usa 0,35: no bronze curvo virava manchas)
     metalFormaLuz: 0.6,        // quanto a luz do sol nas esculturas lê a forma grande (aNormalForma) e não o relevo: 0 = o relevo, 1 = só a forma
-    metalNivelSombra: 0.55,    // a faixa de sombra só no metal (o jogo usa 0,34: no ferro escuro a sombra virava breu sem volume)
+    metalNivelSombra: 0.81,    // a faixa de sombra só no metal, 0,21 acima da do jogo (no ferro escuro a sombra virava breu sem volume). Era 0,55 com o jogo em 0,34; 01/12/2026: o pacote de luz subiu o jogo para 0,6 e o metal subiu junto, com a mesma folga
     metalNivelMeio: 1.2,       // o meio-tom do metal (o jogo usa 0,8): a face ao sol da manhã fica nesta faixa. Nasceu para passar de ~0,33, onde a gradação final achatava tudo em 0,3; desde grade-final (22/10/2026) a curva não tem mais faixa plana, e o 1,2 fica porque é o volume aprovado das esculturas (conferido nas fotos de docs/capturas/grade-final)
     metalNivelLuz: 1.45,       // a luz do metal (o jogo usa 1,1)
     metalCavidade: 0.45,        // o fundo das dobras escurece (a pátina guardada na juba, entre a pata e o peito): curvatura côncava, aCurva
@@ -615,6 +615,23 @@ export const PADRAO_MUDOU = [
   ['estilo.arcPinturaRaio', 3.0, 2.5],
   ['estilo.arcPinturaNitidez', 10, 7],
   ['mundo.sombraPertoACada', 2, 1], // 27/10/2026: sombra de perto todo quadro (o governador volta a 2 se precisar) // 27/10/2026: o relógio corria 1 h por minuto e a cor da Praça mudava sozinha
+  // 01/12/2026: pacote de luz da mistura, testado ao vivo pelo Joabe no jogo do lab e aprovado como padrão
+  // (~/Projetos/maresia-pesquisa/biblia/04-pacote-luz.md). Sem a pincelada na tela o quadro caiu de 36 para 18 ms no Mac.
+  ['estilo.arcPintura', 0.85, 0],
+  ['estilo.arcTela', 0.05, 0],
+  ['estilo.arcTextura', 1.0, 0],
+  ['estilo.arcCeu', 1.0, 0],
+  ['estilo.arcCeuPincel', 1.0, 0],
+  ['estilo.arcCeuCumulos', 0.75, 0],
+  ['estilo.dof', true, false],
+  ['estilo.arcGradeCal', 1.0, 0],
+  ['estilo.arcContraste', 1.18, 1.0],
+  ['estilo.arcDouradaContraste', 0.15, 0.08],
+  ['estilo.arcNivelSombra', 0.34, 0.6],
+  ['estilo.arcSombraFria', 0.6, 1.0],
+  ['estilo.arcCorSombra', '#6b7190', '#6e6aa6'],
+  ['estilo.brilho', 0.7, 0],
+  ['marcos.metalNivelSombra', 0.55, 0.81], // o metal acompanha a sombra do jogo (a dele tem de ficar acima)
 ]
 
 export function migrarPadroes(salvo) {
