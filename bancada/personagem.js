@@ -4,7 +4,55 @@
 // URL: ?vista=frente|tres|lado|costas|rosto  ?pose=parado|andar|dobrar  ?hora=tarde|dia  ?foto=1 (sem painel)  ?passo=0.006
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { VOLUMES, OSSOS, GRUPOS, CABECA } from './neto-receita.js'
+import * as RECEITA from './neto-receita.js'
+
+// ?receita=medida: o neto medido na folha de modelo (ref/receita-medida.json, feito pelo medir.py)
+const MEDIDA = new URLSearchParams(location.search).get('receita') === 'medida'
+const R = MEDIDA ? await (await fetch('./ref/receita-medida.json')).json() : null
+// mapa de classes da folha (frente | perfil | costas): 0 pele, 1 cabelo, 2 camisa, 3 calça, 255 fora
+const CLASSES = MEDIDA ? await (async () => {
+  const img = await createImageBitmap(await (await fetch('./ref/receita-medida-classes.png')).blob())
+  const c = new OffscreenCanvas(img.width, img.height), g = c.getContext('2d')
+  g.drawImage(img, 0, 0)
+  const d = g.getImageData(0, 0, img.width, img.height).data
+  const v = new Uint8Array(img.width * img.height)
+  for (let i = 0; i < v.length; i++) v[i] = d[i * 4]
+  return { v, w: img.width, h: img.height }
+})() : null
+// a cor de cada vértice vem da folha: olha a vista de frente, de perfil e de costas, cada uma pesada pela normal
+function gruposPelaFolha(pos, nor) {
+  const { esc, sola, cx, cz, cxb } = R.proj
+  const { v, w, h } = CLASSES
+  const amostra = (px, py) => {
+    px = Math.round(px); py = Math.round(py)
+    for (let r = 0; r <= 10; r += 2) {
+      for (let dy = -r; dy <= r; dy += Math.max(1, r)) for (let dx = -r; dx <= r; dx += Math.max(1, r)) {
+        const x = px + dx, y = py + dy
+        if (x < 0 || y < 0 || x >= w || y >= h) continue
+        const k = v[y * w + x]
+        if (k !== 255) return k
+      }
+    }
+    return -1
+  }
+  const n = pos.length / 3, g = new Float32Array(n * 4)
+  for (let i = 0; i < n; i++) {
+    const x = pos[3 * i], y = pos[3 * i + 1], z = pos[3 * i + 2]
+    const nx = nor[3 * i], ny = nor[3 * i + 1], nz = nor[3 * i + 2]
+    const py = sola - y / esc
+    const vistas = [[cx + x / esc, Math.max(0, nz)], [cz + z / esc, Math.abs(nx)], [cxb - x / esc, Math.max(0, -nz)]]
+    for (const [px, peso] of vistas) {
+      const k = amostra(px, py)
+      if (k >= 0) g[4 * i + k] += peso + 0.05 + (k === 1 ? Math.max(0, ny) : 0)
+    }
+  }
+  return g
+}
+const GRUPOS = RECEITA.GRUPOS
+const VOLUMES = MEDIDA ? R.volumes : RECEITA.VOLUMES
+const OSSOS = MEDIDA ? R.ossos : RECEITA.OSSOS
+const CABECA = MEDIDA ? { centro: [0, 1.15, 0], escala: 1 } : RECEITA.CABECA
+const COR = MEDIDA ? R.cores : { pele: [0.56, 0.35, 0.235], cabelo: [0.11, 0.075, 0.06], camisa: [0.86, 0.8, 0.68], listra: [0.47, 0.52, 0.62], calca: [0.79, 0.71, 0.56] }
 import { criarCampo, malhaDoCampo, pesosEGrupos } from './sdf-malha.js'
 
 const P = new URLSearchParams(location.search)
@@ -31,6 +79,11 @@ const U = {
   uCeu: { value: new THREE.Color() }, uRim: { value: new THREE.Color() }, uNivel: { value: 0.6 },
   uRes: { value: new THREE.Vector2(innerWidth, innerHeight) }, uLargura: { value: 1.4 },
   uCabeca: { value: new THREE.Vector4(...CABECA.centro, CABECA.escala) },
+  uMedida: { value: MEDIDA ? 1 : 0 },
+  uRostoMapa: { value: MEDIDA ? new THREE.Vector4(0.0335 / R.rosto.olhoX, R.rosto.olhoY, (1.2105 - 1.157) / (R.rosto.olhoY - R.rosto.bocaY), 0) : new THREE.Vector4() },
+  PELE: { value: new THREE.Color(...COR.pele) }, CABELO: { value: new THREE.Color(...COR.cabelo) },
+  CAMISA: { value: new THREE.Color(...COR.camisa) }, LISTRA: { value: new THREE.Color(...COR.listra) },
+  CALCA: { value: new THREE.Color(...COR.calca) },
 }
 function hora(h) {
   const H = HORAS[h] || HORAS.tarde
@@ -70,16 +123,15 @@ varying vec3 vRep;
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
-const vec3 PELE = vec3(0.56, 0.35, 0.235);
-const vec3 CABELO = vec3(0.11, 0.075, 0.06);
-const vec3 CAMISA = vec3(0.86, 0.8, 0.68);
-const vec3 LISTRA = vec3(0.47, 0.52, 0.62);
-const vec3 CALCA = vec3(0.79, 0.71, 0.56);
+uniform vec3 PELE; uniform vec3 CABELO; uniform vec3 CAMISA; uniform vec3 LISTRA; uniform vec3 CALCA;
+uniform float uMedida; uniform vec4 uRostoMapa;
 int grupo() { vec4 g = vGrupo; float m = max(max(g.x, g.y), max(g.z, g.w));
   return g.x == m ? 0 : g.y == m ? 1 : g.z == m ? 2 : 3; }
 uniform vec4 uCabeca;
 vec3 corRosto(vec3 p, vec3 c) {
   p = uCabeca.xyz + (p - uCabeca.xyz) / uCabeca.w; // o desenho foi feito na cabeça sem a escala
+  // receita medida: leva o rosto medido na folha (olhos e boca) para as medidas em que o desenho foi feito
+  if (uMedida > 0.5) p = vec3(p.x * uRostoMapa.x, 1.2105 + (p.y - uRostoMapa.y) * uRostoMapa.z, p.z + uRostoMapa.w);
   if (p.y < 1.12 || p.y > 1.27 || p.z < 0.05) return c;
   float xs = abs(p.x);
   // olho: amêndoa grande, íris castanho-escura olhando um pouco para cima, brilho
@@ -116,8 +168,8 @@ vec3 corBase() {
   if (g == 1) return CABELO * (0.85 + 0.3 * vn(p.xz * 160.0 + p.y * 90.0));
   if (g == 2) {
     float v = p.y - (1.035 + 2.2 * abs(p.x));
-    if (p.z > 0.02 && v > 0.0 && p.y < 1.11) return PELE * (0.97 + 0.06 * vn(p.xy * 120.0));
-    if (p.z > 0.02 && v > -0.008 && p.y < 1.11) return CAMISA * 0.72;
+    if (uMedida < 0.5 && p.z > 0.02 && v > 0.0 && p.y < 1.11) return PELE * (0.97 + 0.06 * vn(p.xy * 120.0));
+    if (uMedida < 0.5 && p.z > 0.02 && v > -0.008 && p.y < 1.11) return CAMISA * 0.72;
     // listras verticais pela volta do tronco (e do braço), malha gasta
     float ang = atan(p.x, p.z);
     float s = fract(ang * 0.115 / 0.026);
@@ -190,12 +242,59 @@ function marcar(k, v) {
   document.querySelectorAll(`[data-${k}]`).forEach((b) => b.classList.toggle('ativo', b.dataset[k] === v))
 }
 
+// alisamento de Taubin (encolhe e cresce de novo): tira as faixas das fatias de 1 cm sem emagrecer o neto
+function alisar(pos, idx, voltas = 8, lam = 0.5, mu = -0.53) {
+  const n = pos.length / 3
+  const viz = Array.from({ length: n }, () => new Set())
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = idx[t], b = idx[t + 1], c = idx[t + 2]
+    viz[a].add(b).add(c); viz[b].add(a).add(c); viz[c].add(a).add(b)
+  }
+  const lista = viz.map((v) => [...v])
+  const tmp = new Float32Array(pos.length)
+  const passo = (f) => {
+    for (let i = 0; i < n; i++) {
+      const l = lista[i]; if (!l.length) { tmp.set(pos.subarray(3 * i, 3 * i + 3), 3 * i); continue }
+      let x = 0, y = 0, z = 0
+      for (const j of l) { x += pos[3 * j]; y += pos[3 * j + 1]; z += pos[3 * j + 2] }
+      const k = 1 / l.length
+      tmp[3 * i] = pos[3 * i] + f * (x * k - pos[3 * i])
+      tmp[3 * i + 1] = pos[3 * i + 1] + f * (y * k - pos[3 * i + 1])
+      tmp[3 * i + 2] = pos[3 * i + 2] + f * (z * k - pos[3 * i + 2])
+    }
+    pos.set(tmp)
+  }
+  for (let v = 0; v < voltas; v++) { passo(lam); passo(mu) }
+}
+
 function construir(passo) {
   const t0 = performance.now()
   const campo = criarCampo(VOLUMES, OSSOS)
-  const m = malhaDoCampo(campo, [-0.27, -0.01, -0.16, 0.27, 1.41, 0.19], passo)
+  // a caixa da malha cobre todos os volumes com folga (a cabeça medida passa dos 16 cm para trás)
+  const lim = [-0.27, -0.01, -0.16, 0.27, 1.41, 0.19]
+  for (const v of VOLUMES) if (v.f === 'elipsoide') for (let e = 0; e < 3; e++) {
+    lim[e] = Math.min(lim[e], v.c[e] - v.r[e] - 0.03); lim[e + 3] = Math.max(lim[e + 3], v.c[e] + v.r[e] + 0.03)
+  }
+  const m = malhaDoCampo(campo, lim, passo)
   const t1 = performance.now()
+  if (MEDIDA) {
+    // o surface nets não garante o sentido dos triângulos: cada um segue a normal do campo (senão a face da frente some)
+    const P_ = m.posicoes, N_ = m.normais, I_ = m.indices
+    for (let t = 0; t < I_.length; t += 3) {
+      const a = 3 * I_[t], b = 3 * I_[t + 1], c = 3 * I_[t + 2]
+      const ux = P_[b] - P_[a], uy = P_[b + 1] - P_[a + 1], uz = P_[b + 2] - P_[a + 2]
+      const vx = P_[c] - P_[a], vy = P_[c + 1] - P_[a + 1], vz = P_[c + 2] - P_[a + 2]
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx
+      const d = nx * (N_[a] + N_[b] + N_[c]) + ny * (N_[a + 1] + N_[b + 1] + N_[c + 1]) + nz * (N_[a + 2] + N_[b + 2] + N_[c + 2])
+      if (d < 0) { const x = I_[t + 1]; I_[t + 1] = I_[t + 2]; I_[t + 2] = x }
+    }
+    alisar(m.posicoes, m.indices)
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.BufferAttribute(m.posicoes, 3)); g.setIndex(new THREE.BufferAttribute(m.indices, 1))
+    g.computeVertexNormals(); m.normais = g.getAttribute('normal').array
+  }
   const pg = pesosEGrupos(m.posicoes, VOLUMES, OSSOS, GRUPOS)
+  if (MEDIDA) pg.grupo = gruposPelaFolha(m.posicoes, m.normais)
   const t2 = performance.now()
   const geo = new THREE.BufferGeometry()
   geo.setAttribute('position', new THREE.BufferAttribute(m.posicoes, 3))
@@ -277,7 +376,7 @@ function girar(nome, x = 0, y = 0, z = 0) {
 function animar(t) {
   if (!neto) return
   for (const b of ossos) b.quaternion.identity()
-  ossos[0].position.set(0, 0.8, 0)
+  ossos[0].position.set(...OSSOS[0][2])
   if (pose === 'parado') {
     const r = Math.sin(t * 1.6)
     girar('peito', r * 0.012)
@@ -294,7 +393,7 @@ function animar(t) {
     girar('cotoveloE', -0.25 - 0.2 * Math.max(0, -s)); girar('cotoveloD', -0.25 - 0.2 * Math.max(0, s))
     girar('raiz', 0, 0.08 * s); girar('peito', 0.04, -0.12 * s)
     girar('cabeca', -0.06, 0.04 * s)
-    ossos[0].position.y = 0.8 - 0.012 + 0.012 * Math.cos(2 * f)
+    ossos[0].position.y = OSSOS[0][2][1] - 0.012 + 0.012 * Math.cos(2 * f)
   } else if (pose === 'dobrar') {
     // cotovelo a 100° e joelho a 90°: é aqui que se vê se a pele dobra bem
     girar('ombroE', -0.5, 0, 0.15); girar('cotoveloE', -1.75)
