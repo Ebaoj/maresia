@@ -138,6 +138,14 @@ export const PADRAO = {
     estabilizar: 0.85,
     estabilizarGama: 1.25, // largura da faixa das cores vizinhas em que a cor de antes pode ficar (menor = menos rastro, mais pisca)
     smaa: true,            // 27/10/2026 (src/pos/smaa.js): antisserrilhado SMAA 1x depois da estabilização e antes do desfoque e da pincelada (a escada parada das quinas e silhuetas)
+    // chave de teste ?pbr=1 (02/12/2026, docs/specs/2026-12-02-pbr-chave.md; só WebGPU, só nesta abertura): visual realista
+    pbrExposicao: 1.0,     // exposição antes do tone mapping
+    pbrTom: 'agx',         // tone mapping: 'agx', 'aces' ou 'neutro'
+    pbrAmbiente: 1.0,      // força da luz de ambiente feita do céu (environment PMREM)
+    pbrCeu: 1.0,           // multiplica a luz de céu (hemisfério) só no PBR: quem está contra o sol não fica preto
+    pbrTexForca: 1.0,      // quanto a textura realista entra na cor e na aspereza (0 = cor lisa do material)
+    pbrTexMatiz: 0.0,      // 0 = a cor do material manda (a textura só põe o detalhe); 1 = o matiz da textura entra
+    pbrRelevo: 1.0,        // força da normal da textura realista (0 desliga)
     linhasVelocidade: true,
     pincel: 0.35,          // variação de pincelada nos materiais
     pincelEscala: 0.6,

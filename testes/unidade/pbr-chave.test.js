@@ -25,7 +25,7 @@ beforeAll(() => {
   if (!globalThis.document) {
     globalThis.document = { createElementNS: () => ({ addEventListener() {}, removeEventListener() {}, style: {}, set src(v) {} }) }
   }
-  definirCarregadorPbr((url, cor) => { const t = new THREE.Texture(); t.name = url; t.colorSpace = cor ? THREE.SRGBColorSpace : THREE.NoColorSpace; return t })
+  definirCarregadorPbr((url) => { const t = new THREE.Texture(); t.name = url; t.colorSpace = THREE.NoColorSpace; return t })
 })
 
 // texturizar() carrega a textura pintada pelo TextureLoader (precisa do DOM): aqui o mesmo campo, com texturas falsas
@@ -91,7 +91,8 @@ describe('material pintado -> PBR', () => {
     expect(p.pbrTex.lado.nome).toBe('cal')
     expect(p.pbrTex.alt.nome).toBe('vela')
     expect(p.pbrTex.topo.cor.name).toContain('texturas-pbr/telha/cor.jpg')
-    expect(p.pbrTex.topo.cor.colorSpace).toBe(THREE.SRGBColorSpace) // cor em sRGB, aspereza e normal crus
+    // as três cruas: a cor vira linear no shader (com a textura em sRGB a amostra saía preta na bancada do WebGPU)
+    expect(p.pbrTex.topo.cor.colorSpace).toBe(THREE.NoColorSpace)
     expect(p.pbrTex.topo.aspereza.colorSpace).toBe(THREE.NoColorSpace)
     expect(p.pbrTex.topo.normal.colorSpace).toBe(THREE.NoColorSpace)
     // sem textura pintada: sem conjunto (só a luz física)

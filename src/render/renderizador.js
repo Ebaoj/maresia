@@ -7,7 +7,8 @@
 //   (window.__faltaPortar), que a suíte e a foto justa leem.
 
 import * as THREE from 'three'
-import { materialArcane, copiarPropriedades, matrizInstancia } from './arcane-tsl.js'
+import { copiarPropriedades, matrizInstancia } from './arcane-tsl.js'
+import { materialDoPintado } from './pbr-tsl.js'
 import { usarModulo, ref } from './gpu/comum.js'
 import { instalarFaixasUnicas } from './gpu/faixas-uniform.js'
 import { instalarFiltroWebgl } from './filtro-sombra.js'
@@ -372,7 +373,8 @@ function criarVersao(m, o) {
     // código somado depois do pintar (roupa e pano do jogador) precisa da sua versão em tslEsqueleto
     const somado = m.onBeforeCompile !== m.userData.obcPintar
     if (somado && !(m.userData.tslEsqueleto?.length)) anotar('código somado depois do pintar() sem TSL', onde)
-    nm = materialArcane(m)
+    // o MaterialPintado de sempre; com a chave ?pbr=1, o material PBR (pbr-tsl.js)
+    nm = materialDoPintado(m)
     convertidos.add(m.customProgramCacheKey ? m.customProgramCacheKey() : onde)
   } else if (m.userData.luzFixa) {
     if (m.userData.extraGlsl && !tsl) anotar(`código extra no luzFixa() sem TSL (${m.type})`, onde)

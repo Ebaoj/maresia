@@ -169,6 +169,16 @@ export function secaoVisual(gui, cfg) {
   est.add(e, 'smaa').name('antisserrilhado (SMAA)')
   est.add(e, 'estabilizarGama', 0.25, 3, 0.05).name('faixa das vizinhas')
 
+  // chave de teste ?pbr=1 (render/pbr.js): só vale aberto com ?pbr=1 no WebGPU
+  const pbr = visual.addFolder('PBR (teste, ?pbr=1)')
+  pbr.add(e, 'pbrExposicao', 0.2, 4, 0.05).name('exposição')
+  pbr.add(e, 'pbrTom', ['agx', 'aces', 'neutro']).name('tone mapping')
+  pbr.add(e, 'pbrAmbiente', 0, 4, 0.05).name('luz de ambiente (céu)')
+  pbr.add(e, 'pbrCeu', 0, 4, 0.05).name('luz de céu (hemisfério)')
+  pbr.add(e, 'pbrTexForca', 0, 1, 0.01).name('força da textura')
+  pbr.add(e, 'pbrTexMatiz', 0, 1, 0.01).name('matiz da textura')
+  pbr.add(e, 'pbrRelevo', 0, 2, 0.05).name('relevo (normal)')
+
   // fase A: pontos na luz e hachura na sombra, decididos pela luz recebida
   const mask = visual.addFolder('Luz como máscara')
   mask.add(e, 'pontosNaLuz').name('pontos na luz, hachura na sombra')

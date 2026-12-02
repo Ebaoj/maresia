@@ -1,5 +1,93 @@
-// esqueleto (vermelho antes do verde): a chave ?pbr=1 ainda não existe
-export function lerChavePbr() { return false }
-export const TEXTURAS_PBR = {}
-export function conjuntoPbr() { return null }
-export function definirCarregadorPbr() {}
+// Chave de teste ?pbr=1 (02/12/2026, docs/specs/2026-12-02-pbr-chave.md): no WebGPU, o visual pintado (toon "Arcane" e
+// filtro de quadrinho) dá lugar a um visual realista: luz física do three, texturas realistas CC0 no lugar das
+// pintadas (public/texturas-pbr/, FONTES.md), tone mapping e luz de ambiente feita do céu. Vale só nesta abertura:
+// não muda o painel salvo nem o padrão. No WebGL a chave é ignorada.
+// Este arquivo não usa TSL (o teste e o WebGL importam sem o three/webgpu); o material fica em pbr-tsl.js.
+
+import * as THREE from 'three'
+import { geracaoTexturas } from '../globais.js'
+
+export function lerChavePbr(busca = globalThis.location?.search || '') {
+  const p = new URLSearchParams(busca || '')
+  if (!p.has('pbr')) return false
+  const v = p.get('pbr')
+  return v === '' || v === '1' || v === 'sim'
+}
+
+let ligado = null
+// a chave lida uma vez (main.js e renderizador.js perguntam a mesma coisa); ligarPbr só para teste
+export function pbrLigado() {
+  if (ligado === null) ligado = lerChavePbr()
+  return ligado
+}
+export function ligarPbr(v) { ligado = !!v }
+
+// As 9 texturas pintadas e a realista de cada uma. media: a cor média linear da cor.jpg (tirada ao preparar as
+// texturas, 64 x 64 em caixa): a cor da textura é dividida por ela, então o tom médio do material fica o do jogo e a
+// textura só põe o detalhe. aspereza: a média da aspereza.jpg (só referência). metros: quanto cobre uma repetição.
+export const TEXTURAS_PBR = {
+  areia: { media: [0.6064, 0.4878, 0.3007], aspereza: 0.582, metros: 2.0 },
+  cal: { media: [0.6933, 0.6688, 0.6449], aspereza: 0.548, metros: 2.0 },
+  folha: { media: [0.3113, 0.2295, 0.1011], aspereza: 0.685, metros: 1.0 },
+  madeira: { media: [0.4959, 0.3239, 0.1452], aspereza: 0.581, metros: 1.5 },
+  palha: { media: [0.1564, 0.1229, 0.0887], aspereza: 0.696, metros: 1.5 },
+  pedra: { media: [0.2046, 0.1681, 0.1121], aspereza: 0.619, metros: 1.5 },
+  telha: { media: [0.3817, 0.118, 0.0621], aspereza: 0.619, metros: 1.5 },
+  tronco: { media: [0.3375, 0.2834, 0.225], aspereza: 0.699, metros: 1.0 },
+  vela: { media: [0.5398, 0.4056, 0.3372], aspereza: 0.802, metros: 0.8 },
+}
+
+// todas cruas (NoColorSpace): a cor passa para linear no shader (pbr-tsl.js, paraLinear). A geração das texturas sobe
+// ao carregar, como na pintada: o observador de parados refaz a ligação de quem já desenhou com a textura vazia
+function carregarPadrao(url) {
+  let pronta
+  const carregada = new Promise((r) => { pronta = r })
+  const t = new THREE.TextureLoader().load(url, () => { geracaoTexturas.valor++; pronta() }, undefined, () => pronta())
+  t.userData.carregada = carregada
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.colorSpace = THREE.NoColorSpace
+  t.anisotropy = 8
+  return t
+}
+let carregar = carregarPadrao
+export function definirCarregadorPbr(f) { carregar = f || carregarPadrao }
+
+const conjuntos = new Map()
+// { nome, cor, aspereza, normal, media, metros } do nome pintado, carregado uma vez; null se o nome não tem realista
+export function conjuntoPbr(nome) {
+  if (!nome || !TEXTURAS_PBR[nome]) return null
+  if (!conjuntos.has(nome)) {
+    const base = `${import.meta.env?.BASE_URL ?? '/'}texturas-pbr/${nome}/`
+    const t = TEXTURAS_PBR[nome]
+    conjuntos.set(nome, {
+      nome, media: t.media, metros: t.metros,
+      cor: carregar(base + 'cor.jpg', true),
+      aspereza: carregar(base + 'aspereza.jpg', false),
+      normal: carregar(base + 'normal.jpg', false),
+    })
+  }
+  return conjuntos.get(nome)
+}
+
+// Carrega as 9 de uma vez e espera (main.js, antes do primeiro quadro). Na bancada do WebGPU, a textura criada no meio
+// do desenho (na troca do material, renderizador.js) e carregada depois ficava preta para sempre; criada e carregada
+// antes do primeiro desenho, sai certa
+export function precarregarPbr() {
+  const espera = []
+  for (const nome in TEXTURAS_PBR) {
+    const c = conjuntoPbr(nome)
+    for (const t of [c.cor, c.aspereza, c.normal]) if (t.userData?.carregada) espera.push(t.userData.carregada)
+  }
+  return Promise.all(espera)
+}
+
+// Os passes do quadro com a chave ligada (aranhaverso-gpu.js, desenharPbr): a cena, o que não é estilo (estabilização
+// no tempo e antisserrilhado, que só tiram pisca e serrilhado) e o tom. Sem filtro de quadrinho, pincelada na tela,
+// brilho, oclusão pintada nem profundidade de campo.
+export function passosPbr(e, b) {
+  const p = ['cena']
+  if (b.estabLigado) p.push('estabilizar')
+  if (e.smaa) p.push('smaa')
+  p.push('tom')
+  return p
+}
