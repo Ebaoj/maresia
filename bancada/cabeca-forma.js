@@ -2,6 +2,10 @@
 // baixo do queixo. 02/12/2026: refeita pelas folhas novas (bancada/ref/folha-cabeca-5vistas.jpg para as alturas e o
 // perfil do rosto, folha-cranio-cabelo.jpg para a forma do crânio sem cabelo, folha-detalhes-rosto.jpg para o desenho
 // fino de nariz, lábios, orelha e olho). A folha antiga (folha-cabeca.png) continua valendo para cor e acabamento.
+// 02/12, 2ª rodada (o Joabe: "os ossos do crânio estão incorretos, principalmente na cavidade dos olhos"; de cima o
+// rosto saía em V): crânio mais largo pela careca (LARGURA), frente mais cheia (CHATO 2,5 a 3, o rosto em U visto de
+// cima), queixo e lábios mais largos (LARGO_BOSSA), órbita rasa com um globo de verdade e a pálpebra por cima (GLOBO),
+// arco da sobrancelha suave, têmpora côncava e zigoma de lado (LADOS).
 //
 // Unidade das tabelas: pixels da folha de 5 vistas. py = linha (para baixo), fx = coluna na vista de frente relativa
 // ao centro do rosto, sx = coluna na vista de perfil (o rosto olha para +sx). A careca da outra folha foi casada com
@@ -49,8 +53,8 @@ export const PLANO = curva([
 ])
 // meia largura do crânio e do rosto, sem as orelhas (crânio pela careca; da têmpora para baixo pelo contorno da frente)
 export const LARGURA = curva([
-  [151, 0], [154, 28], [160, 47], [170, 66], [180, 79], [190, 88], [200, 95], [212, 100], [225, 104], [240, 106],
-  [258, 106], [276, 104], [295, 100], [315, 97], [340, 95], [360, 92], [375, 90], [390, 87], [400, 84], [410, 79],
+  [151, 0], [154, 28], [160, 47], [170, 66], [180, 80], [190, 89], [205, 99], [220, 105], [235, 110], [250, 113],
+  [265, 114], [280, 113.5], [295, 110], [310, 104], [325, 98.5], [340, 95], [360, 92], [375, 90], [390, 87], [400, 84], [410, 79],
   [420, 73], [430, 66], [440, 57], [446, 50], [451, 43], [455, 35], [460, 30], [468, 25], [474, 16], [478, 0],
 ])
 // onde fica a maior largura em profundidade (o meio do anel) e a nuca (perfil da careca)
@@ -61,19 +65,19 @@ export const NUCA = curva([
   [370, 982], [385, 997], [400, 1009], [415, 1013], [440, 1014], [455, 1018], [465, 1035], [473, 1060], [478, 1088],
 ])
 // quão chato é o rosto (expoente da superelipse da frente): 2 = redondo, maior = mais chato
-export const CHATO = curva([[151, 2], [200, 2.0], [270, 1.9], [330, 1.9], [400, 2.1], [450, 2.2], [478, 2]])
+export const CHATO = curva([[151, 2], [200, 2.3], [250, 2.55], [290, 2.7], [330, 2.75], [370, 2.75], [400, 2.8], [420, 3.0], [440, 2.9], [455, 2.5], [478, 2]])
 // largura lateral de cada saliência do perfil (meia largura, px): sobrancelha larga, nariz estreito, boca, queixo
 export const LARGO_BOSSA = curva([
   [255, 90], [275, 88], [292, 35], [303, 15], [320, 16], [334, 20], [346, 22], [358, 20], [367, 28], [378, 34],
-  [386, 36], [397, 36], [407, 36], [418, 34], [427, 36], [440, 38], [452, 40], [478, 30],
+  [386, 40], [397, 46], [407, 48], [418, 50], [427, 56], [440, 60], [452, 58], [478, 40],
 ])
 
 // cavidades e volumes do rosto (na vista de frente: fx relativo ao centro, py; a = profundidade em px, + para fora)
 export const MARCAS = [
-  { fx: 55, py: 300, rx: 28, ry: 18, a: -9 }, // cavidade do olho
-  { fx: -55, py: 300, rx: 28, ry: 18, a: -9 },
-  { fx: 55, py: 298, rx: 18, ry: 11, a: 5 }, // o globo do olho por baixo da pálpebra
-  { fx: -55, py: 298, rx: 18, ry: 11, a: 5 },
+  { fx: 56, py: 302, rx: 32, ry: 22, a: -8 }, // a órbita: rasa e larga (o globo, em GLOBO, assenta nela)
+  { fx: -56, py: 302, rx: 32, ry: 22, a: -8 },
+  { fx: 48, py: 274, rx: 46, ry: 11, a: 2.5 }, // o arco da sobrancelha: volume suave e contínuo por cima da órbita
+  { fx: -48, py: 274, rx: 46, ry: 11, a: 2.5 },
   { fx: 70, py: 334, rx: 24, ry: 17, a: 5 }, // maçã do rosto
   { fx: -70, py: 334, rx: 24, ry: 17, a: 5 },
   { fx: 66, py: 375, rx: 34, ry: 36, a: 6 }, // a bochecha (menino magro: menos cheia que antes)
@@ -93,6 +97,47 @@ export const MARCAS = [
 ]
 
 const g2 = (dx, dy) => Math.exp(-(dx * dx + dy * dy))
+const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * 0.25 }
+const passo = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+
+// volumes de lado (deslocam a pele para fora ou para dentro na normal da seção, não para a frente): a têmpora
+// levemente côncava atrás do canto de fora do olho e o arco do zigoma marcando a lateral. th = ângulo do anel
+// (0 = frente, pi/2 = lado); na frente e no lado puro (silhueta de frente) não mexem.
+export const LADOS = [
+  { th: 1.0, dth: 0.3, py: 292, ry: 20, a: -3.5 }, // têmpora
+  { th: 0.92, dth: 0.32, py: 330, ry: 11, a: 3 }, // arco do zigoma
+]
+
+// o globo do olho: elipsoide (2,4 cm de altura e de fundo na escala da cabeça; mais largo, porque o olho do neto
+// é grande) assentado na órbita; a pálpebra de cima é uma casca que acompanha o globo e termina na borda do olho.
+// A abertura é a mesma que o shader pinta (ROSTO.olho, mais abaixo): o olho pintado fica em cima do globo.
+export const GLOBO = { fx: 55, py: 301, rx: 23, ry: 17.5, rz: 17.5, frente: 1188 }
+// a abertura do olho (e.x > 0 para fora, e.y > 0 para baixo), igual à do shader
+export function aberturaOlho(ex) {
+  const qx = Math.max(-1, Math.min(1, ex / 26))
+  const topo = -12.5 * (1 - qx * qx) * (1 - 0.14 * qx) - 1 + 1.5 * qx
+  const base = 12 * Math.pow(Math.max(0, 1 - qx * qx), 0.85) * (1 + 0.08 * qx) - 1 + 1.5 * qx
+  return { topo, base }
+}
+function olho(fx, py, sx) {
+  const ex = Math.abs(fx) - GLOBO.fx, ey = py - GLOBO.py
+  const q = (ex / GLOBO.rx) ** 2 + (ey / GLOBO.ry) ** 2
+  if (q >= 1.6) return sx
+  // a frente do globo, um pouco inclinada para fora (o canto de fora fica bem atrás do de dentro)
+  const g = GLOBO.frente - GLOBO.rz + GLOBO.rz * Math.sqrt(Math.max(0, 1 - Math.min(1, q))) - 0.12 * ex
+  const { topo, base } = aberturaOlho(ex)
+  const dentro = Math.abs(ex) < 26 && ey > topo && ey < base
+  if (dentro) return q < 1 ? smax(sx, g, 2) : sx
+  // a pálpebra: casca de ~2 px por cima do globo, grossa na borda e sumindo na dobra (7 px acima) ou embaixo
+  const acima = topo - ey, abaixo = ey - base
+  let t = 0
+  if (Math.abs(ex) < 28) {
+    if (acima > 0) t = 2.2 * (1 - passo(5, 11, acima))
+    else if (abaixo > 0) t = 1.1 * (1 - passo(2, 6, abaixo))
+  }
+  const lid = g + t
+  return q < 1 ? smax(sx, lid, 3) : sx
+}
 
 // ponto da superfície: u em [0, 1) dá a volta (0 = frente), v em [0, 1] vai do topo à base
 export function pontoCabeca(u, v) {
@@ -103,7 +148,7 @@ export function pontoCabeca(u, v) {
   const frente = c >= 0
   const n = frente ? CHATO(py) : 2
   const ex = 2 / n
-  const fx = W * Math.sign(s) * Math.pow(Math.abs(s), ex)
+  let fx = W * Math.sign(s) * Math.pow(Math.abs(s), ex)
   const prof = frente ? PLANO(py) - M : M - NUCA(py)
   let sx = M + (frente ? 1 : -1) * prof * Math.pow(Math.abs(c), frente ? ex : 1)
   if (frente) {
@@ -113,6 +158,16 @@ export function pontoCabeca(u, v) {
     const q = Math.min(1, Math.abs(fx) / L)
     sx += bossa * (q < 1 ? 0.5 + 0.5 * Math.cos(Math.PI * q) : 0)
     for (const m of MARCAS) sx += m.a * g2((fx - m.fx) / m.rx, (py - m.py) / m.ry) * Math.pow(c, 0.5)
+    // têmpora e zigoma: na normal da superelipse
+    const ang = Math.abs(Math.atan2(s, c))
+    let lado = 0
+    for (const m of LADOS) lado += m.a * g2((ang - m.th) / m.dth, (py - m.py) / m.ry)
+    if (Math.abs(lado) > 1e-3 && prof > 1) {
+      const nx = Math.pow(Math.abs(fx) / W, n - 1) / W, nz = Math.pow(Math.max(0, (sx - M) / prof), n - 1) / prof
+      const l = Math.hypot(nx, nz) || 1
+      fx += Math.sign(s) * lado * nx / l; sx += lado * nz / l
+    }
+    sx = olho(fx, py, sx)
   }
   return [fx * S, (PY0 - py) * S, (sx - SX0) * S]
 }

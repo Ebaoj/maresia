@@ -9,7 +9,7 @@ import {
   K, FX0, PY0, SZ0, m, CABECA, JUNTAS, OSSOS, TRONCO, MARCAS_TRONCO, PESCOCO, BRACO, PERNA, PANTURRILHA, CAMISA, FUROS,
   MANGA, CALCA, MAO, PE,
 } from './corpo-forma.js'
-import { cabeca as geoCabeca, orelha as geoOrelha, cabelo as geoCabelo, U as UC, VERT as VERTH, FRAG as FRAGH0, VERTC, FRAGC, FRAGH } from './cabeca-malha.js'
+import { cabeca as geoCabeca, orelha as geoOrelha, cabelo as geoCabelo, U as UC, VERT as VERTH, FRAG as FRAGH0, VERTC, FRAGC, FRAGH, VERTCAB } from './cabeca-malha.js'
 
 const P = new URLSearchParams(location.search)
 const orto = P.get('orto')
@@ -642,7 +642,7 @@ pivoCabeca.rotation.x = Number(P.get('inclina') ?? CABECA.inclina)
 pivoCabeca.add(grupoCabeca)
 ossos.cabeca.add(pivoCabeca)
 const matH = new THREE.ShaderMaterial({ uniforms: { ...UC, uRosto: { value: 1 } }, vertexShader: VERTH, fragmentShader: FRAGH0 })
-const matO = new THREE.ShaderMaterial({ uniforms: { ...UC, uOrelha: { value: 1 }, uRosto: { value: 0 } }, vertexShader: VERTH, fragmentShader: FRAGH0 })
+const matO = new THREE.ShaderMaterial({ uniforms: { ...UC, uOrelha: { value: 1 }, uRosto: { value: 0 } }, vertexShader: VERTH, fragmentShader: FRAGH0, side: THREE.DoubleSide })
 const gCab = [geoCabeca(88, 120), geoOrelha(1, 24, 10), geoOrelha(-1, 24, 10)]
 let triCabeca = 0
 for (const [k, g] of gCab.entries()) {
@@ -654,7 +654,7 @@ let triCabelo = 0
 if (!P.get('careca')) {
   const g = await geoCabelo()
   triCabelo = g.index.count / 3
-  grupoCabeca.add(new THREE.Mesh(g, P.get('mascara') ? branco : new THREE.ShaderMaterial({ uniforms: UC, vertexShader: VERTH, fragmentShader: FRAGH })))
+  grupoCabeca.add(new THREE.Mesh(g, P.get('mascara') ? branco : new THREE.ShaderMaterial({ uniforms: UC, vertexShader: VERTCAB, fragmentShader: FRAGH })))
   if (!orto && !P.get('mascara')) grupoCabeca.add(new THREE.Mesh(g, matCh))
 }
 cena.add(boneco)

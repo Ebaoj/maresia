@@ -209,15 +209,34 @@ void main() {
 export const VERTC = `uniform float uLarg; void main() { vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   vec3 n = normalize(normalMatrix * normal); p.xy += normalize(n.xy) * uLarg * p.w * 0.0025; gl_Position = p; }`
 export const FRAGC = `void main() { gl_FragColor = vec4(0.25, 0.11, 0.06, 1.0); }`
-export const FRAGH = `uniform vec3 uSol; varying vec3 vN; varying vec3 vP; varying vec2 vUv;
+// o cabelo (cabelo-gerar.mjs): fitas com uv = (ao longo, através) e aFita = (sorteio, tipo: 0 fita, 1 casca escura)
+export const VERTCAB = `attribute vec2 aFita; varying vec3 vN; varying vec3 vP; varying vec2 vUv; varying vec2 vF;
+void main() { vN = normalize(normalMatrix * normal); vec4 p = modelViewMatrix * vec4(position, 1.0); vP = p.xyz; vUv = uv; vF = aFita;
+  gl_Position = projectionMatrix * p; }`
+// castanho-avermelhado da folha (medido na 5ª vista e no cabelo separado: sombra 0,18 0,11 0,085; meio 0,29 0,16 0,11;
+// brilho 0,42 0,22 0,14): cada fita com uma faixa de brilho quente correndo ao longo dela, as bordas e a raiz escuras
+// (a sombra entre as mechas) e o lado de dentro do C na sombra, uns fios riscados no brilho; a casca de baixo quase preta.
+export const FRAGH = `uniform vec3 uSol; varying vec3 vN; varying vec3 vP; varying vec2 vUv; varying vec2 vF;
+float h11(float x) { return fract(sin(x * 91.7) * 43758.5453); }
 void main() {
   vec3 n = normalize(vN); vec3 l = normalize((viewMatrix * vec4(uSol, 0.0)).xyz);
+  if (!gl_FrontFacing) n = -n;
   float d = dot(n, l);
-  // castanho quente da folha (meio-tom ~ 0,43 0,24 0,16), sombra marrom escura; vUv.x = fresta entre os cachos
-  float fresta = smoothstep(0.05, 0.6, vUv.x);
-  vec3 c = mix(vec3(0.13, 0.065, 0.04), vec3(0.34, 0.18, 0.105), smoothstep(-0.1, 0.25, d));
-  c = mix(c, vec3(0.08, 0.04, 0.025), 0.75 * fresta);
-  c += vec3(0.1, 0.05, 0.03) * smoothstep(0.65, 0.8, d) * (1.0 - fresta); // brilho quente no alto do cacho
+  if (vF.y > 0.5) { gl_FragColor = vec4(vec3(0.13, 0.07, 0.05) * (0.8 + 0.3 * smoothstep(-0.2, 0.8, d)), 1.0); return; }
+  float u = vUv.x, a = vUv.y; // ao longo (0 raiz, 1 ponta), através (-1..1)
+  float k = vF.x;
+  vec3 escuro = vec3(0.19, 0.1, 0.075), meio = vec3(0.35, 0.185, 0.125), claro = vec3(0.52, 0.29, 0.18);
+  meio *= 0.9 + 0.2 * k;
+  float luz = smoothstep(-0.25, 0.75, d);
+  vec3 c = mix(escuro, meio, luz);
+  // a faixa de brilho ao longo da fita, deslocada para um lado, mais forte onde a luz bate; fios finos riscados nela
+  float faixa = exp(-pow((a + 0.25 + 0.3 * (k - 0.5)) / 0.24, 2.0)) * smoothstep(0.05, 0.3, u) * smoothstep(1.0, 0.7, u);
+  float fios = 0.8 + 0.2 * sin(a * 31.0 + 6.0 * k);
+  c = mix(c, claro * (0.9 + 0.2 * k), clamp(faixa * fios * (0.35 + 0.65 * smoothstep(-0.1, 0.6, d)), 0.0, 1.0));
+  // escuro nas bordas da fita e na raiz (onde ela entra por baixo das outras)
+  c *= mix(0.62, 1.0, smoothstep(1.0, 0.55, abs(a)));
+  c *= mix(1.0, 0.6, smoothstep(0.1, 0.9, a) * smoothstep(0.15, 0.45, u)); // o lado de dentro do C, na sombra
+  c *= mix(0.55, 1.0, smoothstep(0.0, 0.2, u));
   gl_FragColor = vec4(c, 1.0);
 }`
 
@@ -227,9 +246,8 @@ export async function cabelo(url = new URL('./ref/cabelo.json', import.meta.url)
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(H.posicoes, 3))
   g.setAttribute('normal', new THREE.Float32BufferAttribute(H.normais, 3))
-  const uv = new Float32Array(H.posicoes.length / 3 * 2)
-  if (H.fresta) H.fresta.forEach((f, i) => { uv[2 * i] = f })
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(H.uv, 2))
+  g.setAttribute('aFita', new THREE.Float32BufferAttribute(H.fita, 2))
   g.setIndex(H.indices)
   return g
 }
