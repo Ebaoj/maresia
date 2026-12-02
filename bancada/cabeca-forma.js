@@ -1,11 +1,17 @@
-// A cabeça do neto escrita em código (01/12/2026). Sem bolas fundidas: uma superfície contínua (como um torno),
-// anel por anel do alto do crânio até baixo do queixo, com o perfil do rosto (testa, nariz, lábios, queixo)
-// lido na folha de modelo da cabeça (bancada/ref/folha-cabeca.png, vistas de frente e de perfil).
+// A cabeça do neto escrita em código. Uma superfície contínua (como um torno), anel por anel do alto do crânio até
+// baixo do queixo. 02/12/2026: refeita pelas folhas novas (bancada/ref/folha-cabeca-5vistas.jpg para as alturas e o
+// perfil do rosto, folha-cranio-cabelo.jpg para a forma do crânio sem cabelo, folha-detalhes-rosto.jpg para o desenho
+// fino de nariz, lábios, orelha e olho). A folha antiga (folha-cabeca.png) continua valendo para cor e acabamento.
 //
-// Unidade das tabelas: pixels da folha. py = linha (para baixo), fx = coluna na vista de frente, sx = coluna no perfil
-// (o rosto olha para +sx). Conversão: x = (fx - FX0)·S, y = (PY0 - py)·S (y = 0 no queixo), z = (sx - SX0)·S.
-export const S = 0.00054 // m por pixel: do alto do cabelo ao queixo são 0,26 m na folha do corpo
-export const FX0 = 258, PY0 = 512, SX0 = 250
+// Unidade das tabelas: pixels da folha de 5 vistas. py = linha (para baixo), fx = coluna na vista de frente relativa
+// ao centro do rosto, sx = coluna na vista de perfil (o rosto olha para +sx). A careca da outra folha foi casada com
+// esta pelos olhos, narinas e boca (escala 1,027, desvio < 2 px no perfil do rosto).
+// Conversão: x = fx·S, y = (PY0 - py)·S (y = 0 no queixo), z = (sx - SX0)·S.
+// Medidas (5 vistas): alto do cabelo 77, alto do crânio 151 (careca), linha do cabelo 195..205, sobrancelha 270,
+// olhos 301, ponta do nariz 346, base do nariz 367, boca 397, queixo 457. As linhas-guia impressas na folha batem até
+// os olhos; abaixo deles estão uns 30 px mais baixas que o desenho (base do nariz 385, boca 436, queixo 487): vale o desenho.
+export const S = 0.26 / (457 - 77) // m por pixel: do alto do cabelo ao queixo são 0,26 m (folha do corpo)
+export const FX0 = 337.5, PY0 = 457, SX0 = 1064
 
 // tabela [py, valor] -> função suave (Catmull-Rom com as pontas presas)
 export function curva(pontos) {
@@ -17,7 +23,6 @@ export function curva(pontos) {
     while (pontos[i + 1][0] < py) i++
     const p0 = pontos[Math.max(0, i - 1)], p1 = pontos[i], p2 = pontos[i + 1], p3 = pontos[Math.min(n - 1, i + 2)]
     const t = (py - p1[0]) / (p2[0] - p1[0])
-    // tangentes pelos vizinhos, em unidade de valor por t
     const m1 = ((p2[1] - p0[1]) / (p2[0] - p0[0] || 1)) * (p2[0] - p1[0])
     const m2 = ((p3[1] - p1[1]) / (p3[0] - p1[0] || 1)) * (p2[0] - p1[0])
     const t2 = t * t, t3 = t2 * t
@@ -25,58 +30,66 @@ export function curva(pontos) {
   }
 }
 
-export const TOPO = 95, BASE = 530 // polos do crânio (sob o cabelo) e de baixo do queixo
+export const TOPO = 151, BASE = 478 // polos: alto do crânio careca e embaixo do queixo (dentro do pescoço)
 
-// perfil do rosto: o ponto mais à frente da pele, linha por linha (vista de perfil)
+// perfil do rosto: o ponto mais à frente da pele, linha por linha (perfil da folha de 5 vistas; o crânio, da careca)
 export const PERFIL = curva([
-  [95, 236], [110, 282], [130, 325], [160, 368], [190, 396], [220, 414], [245, 426], [262, 431], [280, 426],
-  [298, 420], [318, 428], [340, 444], [358, 460], [368, 465], [378, 459], [386, 446], [392, 442], [400, 449],
-  [410, 455], [418, 451], [425, 444], [432, 450], [440, 452], [452, 442], [465, 431], [478, 438], [490, 440],
-  [500, 434], [509, 418], [518, 392], [525, 368], [530, 345],
+  [151, 1088], [156, 1116], [162, 1136], [170, 1155], [180, 1170], [190, 1182], [200, 1190], [210, 1197], [222, 1202],
+  [235, 1206], [250, 1210], [265, 1212], [278, 1212], [289, 1208], [298, 1205], [306, 1205], [316, 1210], [325, 1217],
+  [333, 1227], [340, 1234], [346, 1237], [352, 1236], [358, 1232], [363, 1226], [368, 1223], [374, 1226], [380, 1231],
+  [385, 1232], [391, 1229], [397, 1223], [403, 1227], [408, 1228], [413, 1225], [419, 1217], [425, 1213], [436, 1213],
+  [444, 1211], [450, 1207], [455, 1199], [459, 1180], [463, 1150], [468, 1128], [473, 1112], [478, 1088],
 ])
-// o plano do rosto: o perfil sem nariz, boca e queixo (o que fica nas bochechas)
+// o plano do rosto: o perfil sem nariz, boca e queixo (o canto da boca e a dobra da asa do nariz ficam em 1200)
 export const PLANO = curva([
-  [95, 236], [110, 282], [130, 325], [160, 368], [190, 396], [220, 414], [245, 424], [262, 424], [280, 418],
-  [300, 412], [330, 414], [360, 418], [390, 420], [420, 420], [450, 416], [470, 410], [490, 400], [505, 385], [518, 368], [530, 345],
+  [151, 1088], [156, 1116], [162, 1136], [170, 1155], [180, 1170], [190, 1182], [200, 1190], [210, 1197], [222, 1202],
+  [235, 1205], [250, 1207], [265, 1207], [280, 1203], [295, 1199], [310, 1197], [330, 1198], [350, 1199], [370, 1200],
+  [390, 1200], [405, 1199], [420, 1197], [435, 1195], [445, 1190], [452, 1183], [458, 1168], [463, 1148], [468, 1128],
+  [473, 1112], [478, 1088],
 ])
-// meia largura do crânio e do rosto (vista de frente, sem as orelhas)
+// meia largura do crânio e do rosto, sem as orelhas (crânio pela careca; da têmpora para baixo pelo contorno da frente)
 export const LARGURA = curva([
-  [95, 0], [100, 40], [112, 78], [130, 104], [160, 122], [200, 131], [250, 133], [300, 131], [350, 126],
-  [400, 118], [440, 105], [470, 86], [492, 66], [506, 52], [518, 38], [526, 22], [530, 0],
+  [151, 0], [154, 28], [160, 47], [170, 66], [180, 79], [190, 88], [200, 95], [212, 100], [225, 104], [240, 106],
+  [258, 106], [276, 104], [295, 100], [315, 97], [340, 95], [360, 92], [375, 90], [390, 87], [400, 84], [410, 79],
+  [420, 73], [430, 66], [440, 57], [446, 50], [451, 43], [455, 35], [460, 30], [468, 25], [474, 16], [478, 0],
 ])
-// onde fica a maior largura em profundidade (o meio do anel) e a nuca (vista de perfil, crânio sob o cabelo)
-export const MEIO = curva([[95, 236], [200, 250], [400, 255], [470, 290], [530, 345]])
+// onde fica a maior largura em profundidade (o meio do anel) e a nuca (perfil da careca)
+export const MEIO = curva([[151, 1088], [180, 1070], [220, 1062], [330, 1062], [400, 1072], [440, 1085], [478, 1088]])
 export const NUCA = curva([
-  [95, 236], [105, 175], [125, 125], [160, 88], [200, 72], [250, 66], [300, 70], [350, 84], [400, 112], [440, 160],
-  [470, 215], [495, 280], [515, 325], [530, 345],
+  [151, 1088], [155, 1060], [160, 1033], [170, 1011], [180, 997], [190, 986], [200, 977], [210, 970], [220, 965],
+  [235, 959], [250, 954], [265, 950], [280, 949], [295, 948], [310, 950], [325, 955], [340, 961], [355, 969],
+  [370, 982], [385, 997], [400, 1009], [415, 1013], [440, 1014], [455, 1018], [465, 1035], [473, 1060], [478, 1088],
 ])
 // quão chato é o rosto (expoente da superelipse da frente): 2 = redondo, maior = mais chato
-export const CHATO = curva([[95, 2], [180, 2.0], [260, 1.85], [330, 1.85], [400, 2.1], [460, 2.2], [530, 2]])
+export const CHATO = curva([[151, 2], [200, 2.0], [270, 1.9], [330, 1.9], [400, 2.1], [450, 2.2], [478, 2]])
 // largura lateral de cada saliência do perfil (meia largura, px): sobrancelha larga, nariz estreito, boca, queixo
 export const LARGO_BOSSA = curva([
-  [240, 110], [262, 110], [285, 40], [300, 20], [330, 24], [350, 30], [368, 38], [384, 46], [395, 48], [412, 50],
-  [430, 48], [445, 46], [465, 40], [485, 46], [500, 50], [530, 40],
+  [255, 90], [275, 88], [292, 35], [303, 15], [320, 16], [334, 20], [346, 22], [358, 20], [367, 28], [378, 34],
+  [386, 36], [397, 36], [407, 36], [418, 34], [427, 36], [440, 38], [452, 40], [478, 30],
 ])
 
 // cavidades e volumes do rosto (na vista de frente: fx relativo ao centro, py; a = profundidade em px, + para fora)
 export const MARCAS = [
-  { fx: 70, py: 305, rx: 34, ry: 22, a: -11 }, // cavidade do olho
-  { fx: -70, py: 305, rx: 34, ry: 22, a: -11 },
-  { fx: 70, py: 300, rx: 22, ry: 14, a: 6 }, // o globo do olho por baixo da pálpebra
-  { fx: -70, py: 300, rx: 22, ry: 14, a: 6 },
-  { fx: 88, py: 348, rx: 30, ry: 22, a: 7 }, // maçã do rosto
-  { fx: -88, py: 348, rx: 30, ry: 22, a: 7 },
-  { fx: 82, py: 398, rx: 46, ry: 48, a: 16 }, // a bochecha cheia de criança, entre a boca e a orelha
-  { fx: -82, py: 398, rx: 46, ry: 48, a: 16 },
-  { fx: 70, py: 462, rx: 40, ry: 26, a: 6 }, // a mandíbula redonda
-  { fx: -70, py: 462, rx: 40, ry: 26, a: 6 },
-  { fx: 30, py: 384, rx: 15, ry: 11, a: 13 }, // asas do nariz, cheias
-  { fx: -30, py: 384, rx: 15, ry: 11, a: 13 },
-  { fx: 0, py: 366, rx: 20, ry: 14, a: 5 }, // a bola da ponta do nariz
-  { fx: 0, py: 395, rx: 10, ry: 5, a: -6 }, // embaixo da ponta (a columela entra)
-  { fx: 0, py: 470, rx: 60, ry: 30, a: 3 }, // o queixo arredondado
-  { fx: 60, py: 428, rx: 12, ry: 12, a: -4 }, // cantos da boca
-  { fx: -60, py: 428, rx: 12, ry: 12, a: -4 },
+  { fx: 55, py: 300, rx: 28, ry: 18, a: -9 }, // cavidade do olho
+  { fx: -55, py: 300, rx: 28, ry: 18, a: -9 },
+  { fx: 55, py: 298, rx: 18, ry: 11, a: 5 }, // o globo do olho por baixo da pálpebra
+  { fx: -55, py: 298, rx: 18, ry: 11, a: 5 },
+  { fx: 70, py: 334, rx: 24, ry: 17, a: 5 }, // maçã do rosto
+  { fx: -70, py: 334, rx: 24, ry: 17, a: 5 },
+  { fx: 66, py: 375, rx: 34, ry: 36, a: 6 }, // a bochecha (menino magro: menos cheia que antes)
+  { fx: -66, py: 375, rx: 34, ry: 36, a: 6 },
+  { fx: 56, py: 425, rx: 30, ry: 20, a: 4 }, // a mandíbula redonda
+  { fx: -56, py: 425, rx: 30, ry: 20, a: 4 },
+  { fx: 21, py: 354, rx: 9, ry: 8, a: 15 }, // asas do nariz, cheias (folha de detalhes: base 1,2 da altura)
+  { fx: -21, py: 354, rx: 9, ry: 8, a: 15 },
+  { fx: 0, py: 344, rx: 12, ry: 9, a: 4 }, // a bola da ponta do nariz
+  { fx: 13, py: 362, rx: 6, ry: 3.5, a: -7 }, // narinas por baixo
+  { fx: -13, py: 362, rx: 6, ry: 3.5, a: -7 },
+  { fx: 0, py: 364, rx: 4, ry: 3, a: 3 }, // a columela entre as narinas
+  { fx: 0, py: 438, rx: 34, ry: 18, a: 3 }, // o queixo arredondado
+  { fx: 38, py: 397, rx: 8, ry: 8, a: -4 }, // cantos da boca
+  { fx: -38, py: 397, rx: 8, ry: 8, a: -4 },
+  { fx: 0, py: 375, rx: 5, ry: 6, a: -2 }, // o filtro (sulco acima do lábio)
 ]
 
 const g2 = (dx, dy) => Math.exp(-(dx * dx + dy * dy))
@@ -104,17 +117,32 @@ export function pontoCabeca(u, v) {
   return [fx * S, (PY0 - py) * S, (sx - SX0) * S]
 }
 
-// orelha: uma concha oval com a borda grossa (hélice) e o miolo fundo, presa no lado da cabeça e virada para fora
-export function pontoOrelha(u, v, lado) {
-  // u: volta pela borda (0..1), v: do miolo (0) à borda (1), mais a casca de trás
+// orelha (folha de 5 vistas: perfil de 307 a 400 de altura, de 1015 a 1082 de fundo; de frente sai até fx 144).
+// A folha de detalhes dá 4,6 cm de altura e 1,5 cm de espessura; na escala da cabeça a orelha mede 6,3 cm de altura:
+// as réguas da folha de detalhes não batem com a cabeça (olho 2,6 x 3,6 cm, boca 3,8 x 5,0 cm). Valem as proporções.
+export const ORELHA = { py: 354, sz: 1044, raiz: 1082, a: 47, b: 38, abre: 0.45 }
+export function pontoOrelha(u, v) {
+  // u: volta pela borda (0 = em cima, 0,25 = para trás), v: do miolo (0) à borda (1)
   const th = u * Math.PI * 2
-  const a = 64, b = 42 // meia altura e meia largura em px (folha: 320..430 de altura, 175..255 de fundo)
+  const { a, b } = ORELHA
   const r = v
-  let py = 375 - a * r * Math.cos(th)
-  let sz = 218 - b * r * Math.sin(th) * (1 + 0.15 * Math.cos(th)) // mais larga em cima
-  // espessura: a borda enrola (hélice), o miolo afunda (concha)
-  const rolo = Math.exp(-Math.pow((r - 0.88) / 0.12, 2)) * 9
-  const concha = -10 * (1 - r * r)
-  const fora = 12 + rolo + concha * (r < 0.8 ? 1 : 0.2)
+  // contorno em C: larga em cima, afinando no lóbulo; o lóbulo um pouco para a frente
+  const larg = b * (1 + 0.16 * Math.cos(th)) * (Math.cos(th) < -0.6 ? 0.85 : 1)
+  const py = ORELHA.py - a * r * Math.cos(th)
+  const sz = ORELHA.sz - larg * r * Math.sin(th) + 6 * r * Math.max(0, -Math.cos(th)) ** 2
+  // espessura: a hélice enrola na borda (menos no lóbulo), a anti-hélice faz um C por dentro, a concha afunda
+  const lobulo = Math.max(0, -Math.cos(th))
+  const rolo = Math.exp(-Math.pow((r - 0.88) / 0.1, 2)) * 9.5 * (1 - 0.7 * lobulo * lobulo)
+  const anti = Math.exp(-Math.pow((r - 0.6) / 0.09, 2)) * 3.5 * Math.max(0, 0.3 + Math.cos(th) * 0.7 + Math.sin(th) * 0.4)
+  const concha = -12 * Math.max(0, 1 - Math.pow(r / 0.5, 2)) * (1 - 0.6 * Math.max(0, Math.cos(th)))
+  const fora = 10 + rolo + anti + concha + 3 * lobulo * r
   return { py, sz, fora }
+}
+
+// o desenho do rosto (para a tinta no shader), em px da folha: fx relativo ao centro, py
+export const ROSTO = {
+  olho: { fx: 55, py: 301, meia: 26, cima: 12.5, baixo: 12, iris: 13 },
+  sobrancelha: { de: 25, ate: 94, py: 271 },
+  narina: { fx: 13.5, py: 357 },
+  boca: { meia: 37, py: 396.5, cima: 384, baixo: 410 },
 }

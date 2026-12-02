@@ -1,6 +1,6 @@
 // A malha e a tinta da cabeça do neto (separadas de cabeca.js em 01/12/2026 para o corpo reaproveitar).
 import * as THREE from 'three'
-import { pontoCabeca, pontoOrelha, LARGURA, MEIO, S, FX0, PY0, SX0 } from './cabeca-forma.js'
+import { pontoCabeca, pontoOrelha, LARGURA, MEIO, S, FX0, PY0, SX0, ORELHA, ROSTO } from './cabeca-forma.js'
 
 // ------------------------------------------------------------------ malha
 export function grade(nu, nv, ponto, fechadoU = true) {
@@ -28,16 +28,17 @@ export function cabeca(nu = 160, nv = 210) {
 }
 // orelha: concha (frente, virada para fora) + casca de trás, coladas na borda; presa ao lado da cabeça
 export function orelha(lado, nu = 48, nv = 18) {
-  const abre = 0.42 // quanto a orelha abre para fora (rad): a de abano
+  const abre = ORELHA.abre // quanto a orelha abre para fora (rad): a de abano
+  const R = ORELHA.raiz
   const ponto = (u, v, tras) => {
     const o = pontoOrelha(u, v)
     const borda = 1 - Math.pow(v, 10)
-    const fora = tras ? -4 * borda : (o.fora + 6) * borda + 2
+    const fora = tras ? -3 * borda : (o.fora + 5) * borda + 2
     const base = LARGURA(o.py) * 0.93
-    // gira em volta da raiz (a frente da orelha, sz = 250): a parte de trás sai mais
-    const atras = (250 - o.sz)
+    // gira em volta da raiz (a frente da orelha): a parte de trás sai mais
+    const atras = (R - o.sz)
     const x = base + atras * Math.sin(abre) + fora * Math.cos(abre)
-    const sz = 250 - atras * Math.cos(abre) + fora * Math.sin(abre) * 0.3
+    const sz = R - atras * Math.cos(abre) + fora * Math.sin(abre) * 0.3
     return [lado * x * S, (PY0 - o.py) * S, (sz - SX0) * S]
   }
   const f = grade(nu, nv, (u, v) => ponto(u, v, false))
@@ -65,14 +66,14 @@ export function juntar(gs) {
   r.setIndex(idx)
   return r
 }
-// pescoço: tronco de cone elíptico entrando na cabeça
+// pescoço: tronco de cone elíptico entrando na cabeça (folha de 5 vistas: frente 1124, trás 1014, meia largura 58)
 export function pescoco() {
   const g = grade(48, 30, (u, v) => {
     const th = u * Math.PI * 2
-    const py = 440 + v * 190
-    const w = py < 560 ? 70 : 70 + (py - 560) * 0.55
-    const zf = py < 505 ? 330 : 330 - (py - 505) * 0.35
-    const zt = 190 - (py - 440) * 0.25
+    const py = 420 + v * 150
+    const w = py < 505 ? 58 : 58 + (py - 505) * 0.55
+    const zf = py < 470 ? 1124 : 1124 - (py - 470) * 0.25
+    const zt = py < 470 ? 1014 : 1014 - (py - 470) * 0.7
     const m = (zf + zt) / 2, d = (zf - zt) / 2
     return [Math.sin(th) * w * S, (PY0 - py) * S, (m + Math.cos(th) * d - SX0) * S]
   })
@@ -81,12 +82,13 @@ export function pescoco() {
 }
 
 // ------------------------------------------------------------------ tinta: toon quente como a folha (sombra marrom-avermelhada)
-export const U = { uSol: { value: new THREE.Vector3(0.35, 0.55, 0.75).normalize() }, uRosto: { value: 1 }, uOrelha: { value: 0 } }
+export const U = { uSol: { value: new THREE.Vector3(0.35, 0.55, 0.75).normalize() }, uRosto: { value: 1 }, uOrelha: { value: 0 }, uPescoco: { value: 0 } }
 export const VERT = `varying vec3 vN; varying vec3 vP; varying vec2 vUv; varying vec3 vR; varying vec3 vNR;
 void main() { vN = normalize(normalMatrix * normal); vec4 p = modelViewMatrix * vec4(position, 1.0); vP = p.xyz; vUv = uv;
   vR = position; vNR = normal; gl_Position = projectionMatrix * p; }`
+const fl = (v) => (Number.isInteger(v) ? v + '.0' : String(v)) // número para o GLSL
 // o rosto: pintado em código no lugar medido na folha (coordenadas da folha: fx em relação ao centro, py)
-export const FRAG = `uniform vec3 uSol; uniform float uRosto; uniform float uOrelha; varying vec3 vN; varying vec3 vP; varying vec2 vUv; varying vec3 vR; varying vec3 vNR;
+export const FRAG = `uniform vec3 uSol; uniform float uRosto; uniform float uOrelha; uniform float uPescoco; varying vec3 vN; varying vec3 vP; varying vec2 vUv; varying vec3 vR; varying vec3 vNR;
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float el(vec2 p, vec2 c, vec2 r) { vec2 d = (p - c) / r; return dot(d, d); }
 void main() {
@@ -96,76 +98,111 @@ void main() {
   bool rosto = uRosto > 0.5 && vNR.z > 0.15 && vR.z > 0.0;
   // o rosto recebe a luz mais de frente (regra do Guilty Gear: sem sombra dura atravessando a cara)
   d = mix(d, 1.0, 0.22); // pele: a luz embrulha (a folha quase não tem sombra dura)
-  if (rosto && f.y > 230.0 && f.y < 470.0) d = max(d, mix(d, 0.3, 0.6));
+  if (rosto && f.y > 240.0 && f.y < 457.0) d = max(d, mix(d, 0.55, 0.45));
   // pintura suave como a folha: um degradê largo (dá para ler a bochecha), com um degrau leve no terminador
   float luz = 0.65 * smoothstep(-0.15, 0.7, d) + 0.35 * smoothstep(0.0, 0.06, d);
   vec3 pele = vec3(0.63, 0.35, 0.2), sombra = vec3(0.40, 0.19, 0.11);
   vec3 c = mix(sombra, pele, luz);
   c += vec3(0.07, 0.035, 0.02) * smoothstep(0.55, 0.75, d);
+  // no pescoço, a sombra da mandíbula logo embaixo do queixo (a folha marca a linha da mandíbula)
+  if (uPescoco > 0.5) c *= mix(0.68, 1.0, smoothstep(452.0, 492.0, f.y + 0.25 * abs(f.x)));
   if (uOrelha > 0.5) {
-    // orelha pintada pela concha: miolo fundo escuro, o C da anti-hélice claro, a hélice com a dobra marcada
+    // orelha pintada pela folha de detalhes: hélice enrolada clara na borda com o sulco (escafa) por dentro, a
+    // anti-hélice em Y clara, a concha funda e escura na frente embaixo, o trago na frente, o lóbulo macio
     float r = vUv.y, th = vUv.x * 6.2832;
-    c *= mix(0.62, 1.0, smoothstep(0.35, 0.62, r));
-    float anti = exp(-pow((r - 0.58) / 0.06, 2.0)) * smoothstep(-0.2, 0.6, cos(th));
-    c = mix(c, c * 1.25, 0.6 * anti);
-    if (abs(r - 0.8) < 0.025) c *= 0.7;
-    c *= 1.0 + 0.1 * smoothstep(0.84, 0.95, r);
+    vec2 q = vec2(r * sin(th), r * cos(th)); // x > 0 para trás, y > 0 para cima
+    float conc = length((q - vec2(-0.12, -0.12)) / vec2(0.36, 0.42));
+    c *= mix(0.55, 1.0, smoothstep(0.35, 1.0, conc));
+    float costa = smoothstep(-0.55, 0.0, cos(th) + 0.6 * sin(th)); // a anti-hélice e a escafa não descem no lóbulo
+    float anti = exp(-pow((r - 0.6) / 0.07, 2.0)) * costa;
+    float ramo = exp(-pow((q.y - 0.32 + 0.4 * q.x) / 0.06, 2.0)) * smoothstep(-0.4, 0.1, q.x) * smoothstep(0.75, 0.5, r); // o braço de cima do Y
+    c = mix(c, c * 1.28, 0.65 * max(anti, ramo));
+    c *= 1.0 - 0.42 * exp(-pow((r - 0.76) / 0.05, 2.0)) * costa; // a escafa
+    c *= 1.0 - 0.3 * exp(-pow((conc - 1.0) / 0.12, 2.0)); // a borda da concha
+    c *= 1.0 + 0.14 * smoothstep(0.82, 0.93, r) * (1.0 - 0.5 * smoothstep(0.0, -0.8, cos(th)));
+    float trago = length((q - vec2(-0.72, -0.08)) / vec2(0.14, 0.18));
+    c = mix(c, c * 1.2, 0.6 * smoothstep(1.0, 0.4, trago));
   }
   if (rosto) {
     float ax = abs(f.x);
-    // sardas: poucas, pequenas e claras, pela maçã do rosto e pelo dorso do nariz
-    vec2 g = f / 9.0; vec2 cel = floor(g); float hs = h21(cel);
+    // sardas: pequenas, pela maçã do rosto e pelo dorso do nariz (folha: pontinhos espalhados, mais na bochecha)
+    vec2 g = f / 7.0; vec2 cel = floor(g); float hs = h21(cel);
     vec2 pt = cel + 0.25 + 0.5 * vec2(h21(cel + 3.1), h21(cel + 7.7));
-    float zona = min(el(vec2(ax, f.y), vec2(72.0, 352.0), vec2(48.0, 26.0)), el(vec2(ax, f.y), vec2(0.0, 345.0), vec2(26.0, 22.0)));
-    if (hs > 0.72 && zona < 1.0 && length(g - pt) < 0.13 + 0.06 * h21(cel + 1.3)) c = mix(c, c * vec3(0.78, 0.72, 0.7), 0.7 * (1.0 - zona));
-    // rubor da bochecha (avermelhado, largo)
-    c = mix(c, c * vec3(1.06, 0.9, 0.86), 0.55 * smoothstep(1.0, 0.0, el(vec2(ax, f.y), vec2(86.0, 385.0), vec2(42.0, 34.0))));
-    // olheira quente embaixo do olho
-    c = mix(c, c * vec3(0.88, 0.82, 0.82), 0.5 * smoothstep(1.0, 0.2, el(vec2(ax, f.y), vec2(72.0, 334.0), vec2(38.0, 12.0))));
-    // sobrancelha: grossa, quase reta, afinando nas duas pontas, a de fora mais fina
-    float sx = ax - 24.0;
-    if (sx > -4.0 && sx < 92.0) {
-      float q = clamp(sx / 90.0, 0.0, 1.0);
-      float yb = 265.0 - 9.0 * sin(q * 2.6);
-      float esp = 8.5 * sin(3.1416 * clamp(q * 0.85 + 0.12, 0.0, 1.0)) * (1.0 - 0.35 * q);
-      float k = smoothstep(esp, esp - 1.5, abs(f.y - yb));
-      c = mix(c, vec3(0.11, 0.055, 0.035), 0.92 * k);
+    float zona = min(el(vec2(ax, f.y), vec2(64.0, 334.0), vec2(36.0, 20.0)), el(vec2(ax, f.y), vec2(0.0, 328.0), vec2(20.0, 16.0)));
+    if (hs > 0.66 && zona < 1.0 && length(g - pt) < 0.14 + 0.07 * h21(cel + 1.3)) c = mix(c, c * vec3(0.74, 0.66, 0.62), 0.75 * (1.0 - zona));
+    // rubor da bochecha e olheira quente
+    c = mix(c, c * vec3(1.06, 0.9, 0.86), 0.5 * smoothstep(1.0, 0.0, el(vec2(ax, f.y), vec2(66.0, 350.0), vec2(32.0, 26.0))));
+    c = mix(c, c * vec3(0.86, 0.8, 0.8), 0.5 * smoothstep(1.0, 0.2, el(vec2(ax, f.y), vec2(55.0, 318.0), vec2(28.0, 8.0))));
+    // sobrancelha: grossa, quase reta, a ponta de dentro mais alta e grossa, afinando para fora; fios pela borda
+    float sq = (ax - ${fl(ROSTO.sobrancelha.de)}) / ${fl(ROSTO.sobrancelha.ate - ROSTO.sobrancelha.de)};
+    if (sq > -0.05 && sq < 1.02) {
+      float q = clamp(sq, 0.0, 1.0);
+      float yb = ${fl(ROSTO.sobrancelha.py)} + 5.0 * (1.0 - q) - 7.0 * sin(q * 2.4);
+      float esp = (8.5 - 4.0 * q) * smoothstep(-0.05, 0.08, sq) * smoothstep(1.02, 0.85, sq);
+      float fio = 0.8 * (h21(vec2(floor(f.x * 0.9), 3.0)) - 0.5);
+      float k = smoothstep(esp + fio, esp + fio - 1.4, abs(f.y - yb));
+      c = mix(c, vec3(0.11, 0.055, 0.035), 0.93 * k);
     }
-    // olho: amêndoa grande, um pouco mais alta no meio
-    vec2 e = vec2(ax - 69.0, f.y - 308.0);
-    float qx = e.x / 37.0;
-    float topo = -17.0 * (1.0 - qx * qx) * (1.0 - 0.15 * qx) - 1.0, base = 12.0 * (1.0 - pow(e.x / 35.0, 2.0)) - 1.0;
-    bool dentro = abs(e.x) < 36.0 && e.y > topo && e.y < base;
+    // olho (folha de detalhes): amêndoa, pálpebra de cima grossa e escura com os cílios saindo no canto de fora,
+    // dobra da pálpebra acima, íris castanha grande com anel escuro, pupila, dois brilhos, canto de dentro rosado
+    vec2 e = vec2(ax - ${fl(ROSTO.olho.fx)}, f.y - ${fl(ROSTO.olho.py)}); // e.x > 0 para fora
+    float M = ${fl(ROSTO.olho.meia)};
+    float qx = clamp(e.x / M, -1.0, 1.0);
+    float topo = -${fl(ROSTO.olho.cima)} * (1.0 - qx * qx) * (1.0 - 0.14 * qx) - 1.0 + 1.5 * qx;
+    float base = ${fl(ROSTO.olho.baixo)} * pow(max(0.0, 1.0 - qx * qx), 0.85) * (1.0 + 0.08 * qx) - 1.0 + 1.5 * qx;
+    bool dentro = abs(e.x) < M && e.y > topo && e.y < base;
     if (dentro) {
-      c = vec3(0.86, 0.78, 0.7) * (0.9 + 0.1 * luz);
-      float ri = length(e - vec2(0.0, 1.0));
-      if (ri < 16.5) c = mix(vec3(0.22, 0.11, 0.06), vec3(0.44, 0.25, 0.13), smoothstep(16.5, 5.0, ri) * 0.75);
-      if (ri < 7.0) c = vec3(0.05, 0.03, 0.025);
-      if (length(e - vec2(-5.0, -6.0)) < 4.0) c = vec3(1.0, 0.97, 0.92);
-      c *= 1.0 - 0.4 * smoothstep(topo + 8.0, topo, e.y);
+      c = vec3(0.88, 0.8, 0.72) * (0.88 + 0.12 * luz);
+      if (e.x < -M + 6.0) c = mix(c, vec3(0.75, 0.42, 0.36), smoothstep(-M + 6.0, -M + 2.0, e.x)); // carúncula
+      vec2 io = e - vec2(-1.0, 0.5);
+      float ri = length(io);
+      float R = ${fl(ROSTO.olho.iris)};
+      if (ri < R) {
+        float ang = atan(io.y, io.x);
+        float raio = 0.85 + 0.15 * h21(vec2(floor(ang * 9.0), 1.0));
+        vec3 ic = mix(vec3(0.16, 0.08, 0.045), vec3(0.4, 0.22, 0.11) * raio, smoothstep(R, R * 0.4, ri) * 0.85);
+        ic = mix(ic, ic * 1.25, smoothstep(0.0, R, io.y) * 0.6); // mais clara embaixo (a luz entra por cima)
+        c = mix(ic, vec3(0.1, 0.05, 0.03), smoothstep(R - 2.2, R, ri)); // anel escuro
+      }
+      if (ri < R * 0.45) c = vec3(0.04, 0.025, 0.02);
+      if (length(e - vec2(-5.0, -5.0)) < 2.8) c = vec3(1.0, 0.97, 0.92);
+      if (length(e - vec2(3.5, -5.5)) < 1.3) c = vec3(1.0, 0.97, 0.92);
+      c *= 1.0 - 0.45 * smoothstep(topo + 7.0, topo, e.y); // a sombra da pálpebra em cima do globo
     }
-    // pálpebra de cima: traço grosso, mais grosso no canto de fora
-    float grosso = 2.6 + 2.6 * smoothstep(-20.0, 34.0, e.x);
-    if (abs(e.x) < 40.0 && e.y < topo + grosso * 0.6 && e.y > topo - grosso * 0.6) c = vec3(0.1, 0.05, 0.035);
-    if (abs(e.x) < 28.0 && abs(e.y - (topo - 9.0)) < 1.1) c *= 0.78;
-    if (abs(e.x) < 30.0 && abs(e.y - base) < 1.0) c *= 0.85;
-    // nariz: narinas e uma sombra leve embaixo da ponta
-    if (el(vec2(ax, f.y), vec2(16.0, 388.0), vec2(8.5, 4.5)) < 1.0) c *= 0.5;
-    c = mix(c, c * 0.85, 0.6 * smoothstep(1.0, 0.0, el(f, vec2(0.0, 392.0), vec2(20.0, 5.0))));
-    // boca: contorno de lábios de verdade (arco do cupido em cima, lábio de baixo cheio e redondo)
-    float lx = f.x / 47.0;
+    // pálpebra de cima: linha dos cílios, mais grossa no canto de fora, com uma ponta de cílios saindo para fora
+    float grosso = 2.2 + 2.8 * smoothstep(-M, M, e.x);
+    if (abs(e.x) < M + 1.0 && e.y < topo + grosso * 0.55 && e.y > topo - grosso * 0.6) c = vec3(0.09, 0.045, 0.03);
+    if (e.x > M - 2.0 && e.x < M + 3.0) { float yc = topo - (e.x - M) * 0.3; if (abs(e.y - yc) < 1.3 * (1.0 - (e.x - M + 2.0) / 5.0)) c = vec3(0.09, 0.045, 0.03); }
+    // dobra da pálpebra e a pálpebra de baixo (linha clara e fina, sombra no canto de fora)
+    if (abs(e.x) < M * 0.82 && abs(e.y - (topo - 7.0 - 1.5 * (1.0 - qx * qx))) < 1.0) c *= 0.74;
+    if (abs(e.x) < M * 0.9 && abs(e.y - base - 1.0) < 1.0) c *= mix(0.92, 0.75, smoothstep(-M, M, e.x));
+    // nariz: narinas por baixo, a dobra da asa e um brilho na bola
+    vec2 nn = vec2(ax - ${fl(ROSTO.narina.fx)}, f.y - ${fl(ROSTO.narina.py)});
+    // narina em meia-lua (mais funda por dentro, a borda de fora sobe com a asa)
+    vec2 nq = nn / vec2(6.0, 2.7); nq.y += 0.35 * nq.x * nq.x;
+    if (dot(nq, nq) < 1.0) c *= mix(1.0, mix(0.32, 0.55, smoothstep(0.3, 1.0, dot(nq, nq))), smoothstep(0.25, -0.1, vNR.y) * smoothstep(0.2, 0.5, vNR.z)); // só por baixo e de frente
+    // a dobra em volta da asa: sombra suave por cima e por trás, não um traço
+    float asa = length((vec2(ax, f.y) - vec2(21.0, 353.0)) / vec2(10.5, 9.0));
+    if (f.y > 343.0 && ax > 14.0) c *= 1.0 - 0.12 * smoothstep(0.85, 1.0, asa) * smoothstep(1.4, 1.05, asa);
+    c = mix(c, c * 0.84, 0.6 * smoothstep(1.0, 0.0, el(f, vec2(0.0, 366.0), vec2(16.0, 4.0))));
+    c = mix(c, c * 1.16, 0.7 * smoothstep(1.0, 0.0, el(f, vec2(0.0, 339.0), vec2(6.0, 4.0))));
+    // boca (folha de detalhes): arco do cupido marcado, lábio de baixo cheio, cantos que entram
+    float B = ${fl(ROSTO.boca.meia)};
+    float lx = f.x / B;
     if (abs(lx) < 1.0) {
-      float yLin = 428.0 + 2.5 * lx * lx;
-      float arco = 5.0 * exp(-pow((ax - 11.0) / 7.0, 2.0)) - 2.0 * exp(-pow(f.x / 4.0, 2.0));
-      float ycima = 413.0 + 13.0 * pow(abs(lx), 2.2) - arco;
-      float ybaixo = 448.0 - 19.0 * pow(abs(lx), 1.8);
+      float yLin = ${fl(ROSTO.boca.py)} - 2.0 * lx * lx + 1.2 * exp(-pow(f.x / 3.0, 2.0));
+      float arco = 2.5 * exp(-pow((ax - 8.0) / 5.0, 2.0)) - 1.0 * exp(-pow(f.x / 3.0, 2.0));
+      float ycima = ${fl(ROSTO.boca.cima)} + 10.0 * pow(abs(lx), 1.8) - arco;
+      float ybaixo = ${fl(ROSTO.boca.baixo)} - 13.0 * pow(abs(lx), 2.0);
       float ec = smoothstep(ycima, ycima + 1.5, f.y) * smoothstep(yLin + 0.5, yLin - 1.0, f.y);
       float eb = smoothstep(yLin - 0.5, yLin + 1.0, f.y) * smoothstep(ybaixo, ybaixo - 2.0, f.y);
-      c = mix(c, vec3(0.43, 0.19, 0.12) * (0.82 + 0.18 * luz), 0.85 * ec);
-      c = mix(c, vec3(0.56, 0.28, 0.18) * (0.82 + 0.25 * luz), 0.72 * eb);
-      if (eb > 0.5 && el(f, vec2(0.0, 438.0), vec2(16.0, 4.0)) < 1.0) c *= 1.12; // brilho no lábio de baixo
-      if (abs(f.y - yLin) < 1.5 * (1.0 - 0.5 * abs(lx))) c = vec3(0.16, 0.07, 0.05);
+      c = mix(c, vec3(0.4, 0.18, 0.11) * (0.82 + 0.18 * luz), 0.95 * ec);
+      c = mix(c, mix(vec3(0.6, 0.29, 0.19), vec3(0.4, 0.18, 0.11), smoothstep(ybaixo - 5.0, ybaixo, f.y)) * (0.82 + 0.25 * luz), 0.92 * eb);
+      if (eb > 0.5 && el(f, vec2(0.0, 402.0), vec2(13.0, 3.0)) < 1.0) c *= 1.12; // brilho no lábio de baixo
+      if (abs(f.y - yLin) < 1.3 * (1.0 - 0.4 * abs(lx))) c = vec3(0.17, 0.075, 0.05);
+      if (abs(lx) > 0.88 && abs(f.y - yLin) < 3.0) c *= 0.8; // cantos
     }
+    c = mix(c, c * 0.85, 0.5 * smoothstep(1.0, 0.0, el(f, vec2(0.0, 418.0), vec2(16.0, 4.0)))); // sombra embaixo do lábio
   }
   gl_FragColor = vec4(c, 1.0);
 }`
@@ -176,8 +213,11 @@ export const FRAGH = `uniform vec3 uSol; varying vec3 vN; varying vec3 vP; varyi
 void main() {
   vec3 n = normalize(vN); vec3 l = normalize((viewMatrix * vec4(uSol, 0.0)).xyz);
   float d = dot(n, l);
-  vec3 c = mix(vec3(0.09, 0.045, 0.03), vec3(0.2, 0.1, 0.06), smoothstep(0.0, 0.12, d));
-  c += vec3(0.09, 0.045, 0.025) * smoothstep(0.72, 0.8, d); // brilho quente no alto do cacho
+  // castanho quente da folha (meio-tom ~ 0,43 0,24 0,16), sombra marrom escura; vUv.x = fresta entre os cachos
+  float fresta = smoothstep(0.05, 0.6, vUv.x);
+  vec3 c = mix(vec3(0.13, 0.065, 0.04), vec3(0.34, 0.18, 0.105), smoothstep(-0.1, 0.25, d));
+  c = mix(c, vec3(0.08, 0.04, 0.025), 0.75 * fresta);
+  c += vec3(0.1, 0.05, 0.03) * smoothstep(0.65, 0.8, d) * (1.0 - fresta); // brilho quente no alto do cacho
   gl_FragColor = vec4(c, 1.0);
 }`
 
@@ -187,7 +227,9 @@ export async function cabelo(url = new URL('./ref/cabelo.json', import.meta.url)
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(H.posicoes, 3))
   g.setAttribute('normal', new THREE.Float32BufferAttribute(H.normais, 3))
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(H.posicoes.length / 3 * 2), 2))
+  const uv = new Float32Array(H.posicoes.length / 3 * 2)
+  if (H.fresta) H.fresta.forEach((f, i) => { uv[2 * i] = f })
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   g.setIndex(H.indices)
   return g
 }

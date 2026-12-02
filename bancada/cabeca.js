@@ -22,15 +22,18 @@ const matArame = new THREE.MeshBasicMaterial({ color: 0x2a1a14, wireframe: true 
 const t0 = performance.now()
 const partes = [cabeca(), orelha(1), orelha(-1), pescoco()]
 const grupo = new THREE.Group()
-for (const [k, g] of partes.entries()) { grupo.add(new THREE.Mesh(g, k === 1 || k === 2 ? matOrelha : mat)); if (!P.get('orto')) grupo.add(new THREE.Mesh(g, matC)) }
+const matPescoco = new THREE.ShaderMaterial({ uniforms: { ...U, uPescoco: { value: 1 }, uRosto: { value: 0 } }, vertexShader: VERT, fragmentShader: FRAG })
+for (const [k, g] of partes.entries()) { grupo.add(new THREE.Mesh(g, k === 1 || k === 2 ? matOrelha : k === 3 ? matPescoco : mat)); if (!P.get('orto')) grupo.add(new THREE.Mesh(g, matC)) }
 cena.add(grupo)
-if (P.get('mascara')) { renderer.setClearColor(0x000000, 1); const b = new THREE.MeshBasicMaterial({ color: 0xffffff }); for (const m of grupo.children) m.material = b }
+// ?mascara=1: tudo branco no preto; ?mascara=cabelo: só o cabelo visível em branco (a pele tapa em preto)
+const branco = new THREE.MeshBasicMaterial({ color: 0xffffff })
+if (P.get('mascara')) { renderer.setClearColor(0x000000, 1); const b = P.get('mascara') === 'cabelo' ? new THREE.MeshBasicMaterial({ color: 0x000000 }) : branco; for (const m of grupo.children) m.material = b }
 // cabelo (gerado por cabelo-gerar.mjs)
 if (!P.get('careca')) {
   const g = await cabelo()
   partes.push(g)
   const mh = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAGH })
-  grupo.add(new THREE.Mesh(g, P.get('mascara') ? grupo.children[0].material : mh))
+  grupo.add(new THREE.Mesh(g, P.get('mascara') ? branco : mh))
   if (!P.get('orto')) grupo.add(new THREE.Mesh(g, matC))
 }
 const tri = partes.reduce((s, g) => s + g.index.count / 3, 0)
@@ -39,27 +42,35 @@ info.textContent = `${Math.round(tri / 1000)} mil triângulos, gerada em ${Math.
 // ------------------------------------------------------------------ câmeras
 let camera
 const orto = P.get('orto')
+// recortes da folha de 5 vistas (colunas x0..x0+larg, linhas 0..ALT) casados pixel a pixel com a câmera ortográfica
+export const RECORTES = { frente: [140, 368, FX0], perfil: [870, 380, SX0], costas: [1280, 360, 1458], cima: [140, 368, FX0] }
+const ALT = 600
 if (orto) {
-  // casada com o recorte da folha: frente = colunas 52..533, perfil = 1102..1569, linhas 0..724
-  const larg = orto === 'perfil' ? 468 : 482
-  renderer.setSize(larg, 724)
-  const cx = orto === 'perfil' ? SX0 : FX0
-  camera = new THREE.OrthographicCamera(-cx * S, (larg - cx) * S, PY0 * S, (PY0 - 724) * S, 0.01, 10)
-  if (orto === 'perfil') { camera.position.set(-2, 0, 0); camera.up.set(0, 1, 0); camera.lookAt(-1, 0, 0) }
-  else { camera.position.set(0, 0, 2); camera.lookAt(0, 0, 0) }
-  // a câmera ortográfica olha a partir da origem do recorte: centraliza deslocando o grupo
-  if (orto === 'perfil') camera.position.set(-2, 0, 0)
+  const [x0, larg, centro] = RECORTES[orto]
+  const cx = centro - x0
+  if (orto === 'cima') {
+    // de cima: a nuca em cima da imagem, a testa embaixo; linhas = sx da folha (de 870 a 1250)
+    renderer.setSize(larg, 380)
+    camera = new THREE.OrthographicCamera(-cx * S, (larg - cx) * S, (SX0 - 870) * S, (SX0 - 1250) * S, 0.01, 10)
+    camera.up.set(0, 0, -1); camera.position.set(0, 2, 0); camera.lookAt(0, 0, 0)
+  } else {
+    renderer.setSize(larg, ALT)
+    camera = new THREE.OrthographicCamera(-cx * S, (larg - cx) * S, PY0 * S, (PY0 - ALT) * S, 0.01, 10)
+    if (orto === 'perfil') { camera.position.set(-2, 0, 0); camera.up.set(0, 1, 0); camera.lookAt(-1, 0, 0) }
+    else if (orto === 'costas') { camera.position.set(0, 0, -2); camera.lookAt(0, 0, 0) }
+    else { camera.position.set(0, 0, 2); camera.lookAt(0, 0, 0) }
+  }
 } else {
   camera = new THREE.PerspectiveCamera(22, innerWidth / innerHeight, 0.05, 20)
 }
 const controles = orto ? null : new OrbitControls(camera, renderer.domElement)
 const VISTAS = {
-  rosto: [0.22, 0.13, 0.6], frente: [0, 0.1, 1.0], tres: [0.62, 0.14, 0.8], perfil: [-1.0, 0.1, 0], costas: [0, 0.12, -1.0],
+  rosto: [0.22, 0.13, 0.6], frente: [0, 0.12, 1.0], tres: [-0.62, 0.14, 0.8], perfil: [-1.0, 0.12, 0], costas: [0, 0.12, -1.0], cima: [0, 1.2, 0.02],
 }
 function vista(n) {
   if (!controles) return
   camera.position.set(...(VISTAS[n] || VISTAS.tres))
-  controles.target.set(0, 0.11, 0)
+  controles.target.set(0, 0.12, 0)
   controles.update()
 }
 vista(P.get('vista') || 'tres')
