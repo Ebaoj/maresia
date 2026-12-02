@@ -11,7 +11,28 @@
 //    a silhueta segue a da folha. Cada vértice leva uv = (ao longo, através) e aFita = (sorteio, tipo) para a tinta.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { malhaDoCampo } from './sdf-malha.js'
-import { S, FX0, PY0, SX0, pontoCabeca, TOPO, BASE, LARGURA, MEIO, PLANO, NUCA, CHATO } from './cabeca-forma.js'
+import { NETO } from './cabeca-forma.js'
+// FORMA=tripo (02/12/2026): o cabelo da cabeça destilada do Tripo (cabeca-forma-tripo.js). O volume vem do casco
+// destilado (ref/destilar-cabelo-tripo.json, de destilar/cabelo-tripo.mjs: raio do cabelo do Tripo por direção) e a
+// direção de cada mecha começa no eixo médio dos cachos do Tripo ali (o campo), misturado com o fluxo do redemoinho.
+// Saída: ref/cabelo-tripo.json. Sem FORMA, é o neto das folhas (ref/cabelo.json), como antes.
+const TRIPO = process.env.FORMA === 'tripo'
+const F = TRIPO ? (await import('./cabeca-forma-tripo.js')).TRIPO : NETO
+const { S, PY0, SX0, TOPO, BASE, LARGURA, MEIO, PLANO, NUCA, CHATO } = F
+const FX0 = TRIPO ? 0 : 337.5, pontoCabeca = F.pontoCabeca
+const HT = TRIPO ? JSON.parse(readFileSync(new URL('./ref/destilar-cabelo-tripo.json', import.meta.url))) : null
+// célula do casco destilado e o raio do casco ali (bilinear nas células)
+const celTripo = (x, y, z) => {
+  const d = [x - HT.centro[0], y - HT.centro[1], z - HT.centro[2]], r = Math.hypot(...d) || 1e-9
+  const az = (Math.atan2(d[0], d[2]) * 180 / Math.PI + 360) % 360, el = Math.asin(Math.max(-1, Math.min(1, d[1] / r))) * 180 / Math.PI + 90
+  return { a: az / HT.passo - 0.5, e: el / HT.passo - 0.5, r }
+}
+const amHT = (campo, a, e) => {
+  const a0 = Math.floor(a), e0 = Math.max(0, Math.min(HT.ne - 2, Math.floor(e))), u = a - a0, v = Math.max(0, Math.min(1, e - e0))
+  const c = (i, j) => campo[j * HT.na + ((i % HT.na) + HT.na) % HT.na]
+  return (c(a0, e0) * (1 - u) + c(a0 + 1, e0) * u) * (1 - v) + (c(a0, e0 + 1) * (1 - u) + c(a0 + 1, e0 + 1) * u) * v
+}
+const temCabelo = (x, y, z) => { const c = celTripo(x, y, z); return amHT(HT.tem, c.a, c.e) > 0.5 }
 
 const dir = new URL('./ref/', import.meta.url)
 const meta = JSON.parse(readFileSync(new URL('cabelo-mascaras.json', dir)))
@@ -40,7 +61,7 @@ const entre = (a, b) => a + (b - a) * rnd()
 
 // ---------------------------------------------------------------- grade
 const h = 0.004
-const lim = [-0.15, -0.03, -0.15, 0.15, 0.28, 0.14]
+const lim = TRIPO ? [-0.17, 0.0, -0.17, 0.17, 0.32, 0.17] : [-0.15, -0.03, -0.15, 0.15, 0.28, 0.14]
 const nx = Math.ceil((lim[3] - lim[0]) / h) + 1, ny = Math.ceil((lim[4] - lim[1]) / h) + 1, nz = Math.ceil((lim[5] - lim[2]) / h) + 1
 const N = nx * ny * nz
 const I = (i, j, k) => (k * ny + j) * nx + i
@@ -64,7 +85,12 @@ const naSecao = (f) => {
   return Math.pow(Math.abs(u), EXP) + Math.pow(Math.abs(w), EXP) <= 1
 }
 let occ = new Float32Array(N)
-for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+if (TRIPO) for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+  // o casco destilado: dentro do raio do cabelo do Tripo, só nas direções onde ele tem cabelo
+  const [x, y, z] = posDe(i, j, k), c = celTripo(x, y, z)
+  if (amHT(HT.tem, c.a, c.e) > 0.5 && c.r <= amHT(HT.casco, c.a, c.e)) occ[I(i, j, k)] = 1
+}
+else for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
   const [x, y, z] = posDe(i, j, k)
   const f = folha(x, y, z)
   if (em('perfil', f.sx, f.py) !== 2) continue
@@ -123,7 +149,7 @@ function noCranio(x, y, z) {
   const W = LARGURA(py), M = MEIO(py)
   if (W <= 0) return false
   if (sx >= M) { const n = CHATO(py), p = PLANO(py) - M; return p > 0 && Math.pow(Math.abs(fx) / W, n) + Math.pow((sx - M) / p, n) <= 1 }
-  const p = M - NUCA(py); return p > 0 && (fx / W) ** 2 + ((M - sx) / p) ** 2 <= 1
+  const p = M - NUCA(py), n = F.CHATO_NUCA ? F.CHATO_NUCA(py) : 2; return p > 0 && Math.pow(Math.abs(fx) / W, n) + Math.pow((M - sx) / p, n) <= 1
 }
 const C = new Uint8Array(N)
 for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (noCranio(...posDe(i, j, k))) C[I(i, j, k)] = 1
@@ -180,7 +206,7 @@ for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1
   cand.push(posDe(i, j, k))
 }
 for (let a = cand.length - 1; a > 0; a--) { const b = Math.floor(rnd() * (a + 1)); [cand[a], cand[b]] = [cand[b], cand[a]] }
-const ESP = E('ESPACO', 0.023)
+const ESP = E('ESPACO', TRIPO ? 0.03 : 0.023) // o Tripo tem menos cachos, maiores e mais soltos
 const raizes = []
 for (const p of cand) if (!raizes.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) < ESP)) raizes.push(p)
 // do redemoinho para fora: as de cima primeiro, as de baixo por cima delas (telhas)
@@ -190,6 +216,7 @@ const pos = [], nor = [], uv = [], fita = [], idx = []
 const marcar = new Uint8Array(N) // o que as mechas ocupam (para a trava do couro cabeludo)
 const SEC = 4, PASSOS = Number(E('PASSOS', 20))
 const GIRO = E('GIRO', 0.5) // o giro das rosetas em volta do redemoinho (rad)
+const MISTURA = E('MISTURA', 0.65) // quanto a direção do Tripo pesa contra o fluxo do redemoinho
 const LARG = E('LARG', 1), COMP = E('COMP', 1), ERGUE = E('ERGUE', 1), NIVEL = E('NIVEL', -0.003), ANTES = E('ANTES', 0.35)
 // leva um ponto até a casca (occ = 0,5) e dá a normal ali
 const naCasca = (p) => {
@@ -214,6 +241,11 @@ for (const a of raizes) {
   t0 = soma(t0, n, -pesc(t0, n))
   if (Math.hypot(...t0) < 1e-4) t0 = cruz(n, [1, 0, 0])
   t0 = norm(girar(norm(t0), n, GIRO + entre(-0.4, 0.4)))
+  if (TRIPO) { // o eixo dos cachos do Tripo mais perto (até 2 cm), no sentido que concorda com o fluxo
+    let mel = null, md = 0.02
+    for (const l of HT.campo) { const dd = Math.hypot(l.p[0] - a0[0], l.p[1] - a0[1], l.p[2] - a0[2]); if (dd < md) { md = dd; mel = l } }
+    if (mel) { let d = mel.d; if (pesc(d, t0) < 0) d = d.map((x) => -x); const m = soma(t0.map((x) => x * (1 - MISTURA)), d, MISTURA); const mt = soma(m, n, -pesc(m, n)); if (Math.hypot(...mt) > 1e-3) t0 = norm(mt) }
+  }
   const b0 = norm(cruz(n, t0))
   // a mecha é um C (crescente) deitado na casca: corre ao longo do fluxo e vai virando (a espiral aperta no fim),
   // larga no meio e fina nas pontas; a ponta e a borda de fora se erguem da casca (o gancho que recorta a silhueta)
@@ -297,10 +329,12 @@ const linhaCabelo = (th) => { const a = Math.abs(th) / Math.PI; return a < 0.2 ?
 let total = 0, exposto = 0
 const altCranio = (BASE - TOPO) * S
 for (let jv = 0; jv < 16; jv++) for (let iu = 0; iu < 32; iu++) {
-  const u = (iu + 0.5) / 32, py = TOPO + (jv + 0.5) / 16 * (360 - TOPO), v = (py - TOPO) / (BASE - TOPO)
+  const pyFim = TRIPO ? TOPO + 0.6 * (BASE - TOPO) : 360
+  const u = (iu + 0.5) / 32, py = TOPO + (jv + 0.5) / 16 * (pyFim - TOPO), v = (py - TOPO) / (BASE - TOPO)
   let th = u * 2 * Math.PI; if (th > Math.PI) th -= 2 * Math.PI
-  if (py > linhaCabelo(th) - 4) continue
+  if (!TRIPO && py > linhaCabelo(th) - 4) continue
   const p = pontoCabeca(u, v), du = 1 / 64, dv = 0.004
+  if (TRIPO && !temCabelo(...p)) continue // no Tripo vale onde ele tem cabelo
   const pu = pontoCabeca(u + du, v), pv = pontoCabeca(u, v + dv)
   const a1 = pu.map((x, i) => x - p[i]), a2 = pv.map((x, i) => x - p[i])
   let n = cruz(a1, a2)
@@ -316,5 +350,5 @@ console.log('couro cabeludo exposto', (100 * fracExposta).toFixed(1) + '%', frac
 
 const r4 = (a) => Array.from(a, (v) => Math.round(v * 1e5) / 1e5)
 const r3 = (a) => Array.from(a, (v) => Math.round(v * 1e3) / 1e3)
-writeFileSync(new URL('cabelo.json', dir), JSON.stringify({ mechas: nMechas, couroExposto: Math.round(fracExposta * 1000) / 1000, posicoes: r4(pos), normais: r3(nor), uv: r3(uv), fita: r3(fita), indices: idx }))
+writeFileSync(new URL(TRIPO ? 'cabelo-tripo.json' : 'cabelo.json', dir), JSON.stringify({ mechas: nMechas, couroExposto: Math.round(fracExposta * 1000) / 1000, posicoes: r4(pos), normais: r3(nor), uv: r3(uv), fita: r3(fita), indices: idx }))
 console.log('mechas', nMechas, 'triângulos', idx.length / 3, '(casca', mc.indices.length / 3 + ')')

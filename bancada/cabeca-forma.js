@@ -96,10 +96,6 @@ export const MARCAS = [
   { fx: 0, py: 375, rx: 5, ry: 6, a: -2 }, // o filtro (sulco acima do lábio)
 ]
 
-const g2 = (dx, dy) => Math.exp(-(dx * dx + dy * dy))
-const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * 0.25 }
-const passo = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
-
 // volumes de lado (deslocam a pele para fora ou para dentro na normal da seção, não para a frente): a têmpora
 // levemente côncava atrás do canto de fora do olho e o arco do zigoma marcando a lateral. th = ângulo do anel
 // (0 = frente, pi/2 = lado); na frente e no lado puro (silhueta de frente) não mexem.
@@ -112,88 +108,10 @@ export const LADOS = [
 // é grande) assentado na órbita; a pálpebra de cima é uma casca que acompanha o globo e termina na borda do olho.
 // A abertura é a mesma que o shader pinta (ROSTO.olho, mais abaixo): o olho pintado fica em cima do globo.
 export const GLOBO = { fx: 55, py: 301, rx: 23, ry: 17.5, rz: 17.5, frente: 1188 }
-// a abertura do olho (e.x > 0 para fora, e.y > 0 para baixo), igual à do shader
-export function aberturaOlho(ex) {
-  const qx = Math.max(-1, Math.min(1, ex / 26))
-  const topo = -12.5 * (1 - qx * qx) * (1 - 0.14 * qx) - 1 + 1.5 * qx
-  const base = 12 * Math.pow(Math.max(0, 1 - qx * qx), 0.85) * (1 + 0.08 * qx) - 1 + 1.5 * qx
-  return { topo, base }
-}
-function olho(fx, py, sx) {
-  const ex = Math.abs(fx) - GLOBO.fx, ey = py - GLOBO.py
-  const q = (ex / GLOBO.rx) ** 2 + (ey / GLOBO.ry) ** 2
-  if (q >= 1.6) return sx
-  // a frente do globo, um pouco inclinada para fora (o canto de fora fica bem atrás do de dentro)
-  const g = GLOBO.frente - GLOBO.rz + GLOBO.rz * Math.sqrt(Math.max(0, 1 - Math.min(1, q))) - 0.12 * ex
-  const { topo, base } = aberturaOlho(ex)
-  const dentro = Math.abs(ex) < 26 && ey > topo && ey < base
-  if (dentro) return q < 1 ? smax(sx, g, 2) : sx
-  // a pálpebra: casca de ~2 px por cima do globo, grossa na borda e sumindo na dobra (7 px acima) ou embaixo
-  const acima = topo - ey, abaixo = ey - base
-  let t = 0
-  if (Math.abs(ex) < 28) {
-    if (acima > 0) t = 2.2 * (1 - passo(5, 11, acima))
-    else if (abaixo > 0) t = 1.1 * (1 - passo(2, 6, abaixo))
-  }
-  const lid = g + t
-  return q < 1 ? smax(sx, lid, 3) : sx
-}
-
-// ponto da superfície: u em [0, 1) dá a volta (0 = frente), v em [0, 1] vai do topo à base
-export function pontoCabeca(u, v) {
-  const py = TOPO + v * (BASE - TOPO)
-  const th = u * Math.PI * 2
-  const s = Math.sin(th), c = Math.cos(th)
-  const W = LARGURA(py), M = MEIO(py)
-  const frente = c >= 0
-  const n = frente ? CHATO(py) : 2
-  const ex = 2 / n
-  let fx = W * Math.sign(s) * Math.pow(Math.abs(s), ex)
-  const prof = frente ? PLANO(py) - M : M - NUCA(py)
-  let sx = M + (frente ? 1 : -1) * prof * Math.pow(Math.abs(c), frente ? ex : 1)
-  if (frente) {
-    // as saliências do perfil (nariz, lábios, queixo, sobrancelha) caem para os lados
-    const bossa = PERFIL(py) - PLANO(py)
-    const L = LARGO_BOSSA(py)
-    const q = Math.min(1, Math.abs(fx) / L)
-    sx += bossa * (q < 1 ? 0.5 + 0.5 * Math.cos(Math.PI * q) : 0)
-    for (const m of MARCAS) sx += m.a * g2((fx - m.fx) / m.rx, (py - m.py) / m.ry) * Math.pow(c, 0.5)
-    // têmpora e zigoma: na normal da superelipse
-    const ang = Math.abs(Math.atan2(s, c))
-    let lado = 0
-    for (const m of LADOS) lado += m.a * g2((ang - m.th) / m.dth, (py - m.py) / m.ry)
-    if (Math.abs(lado) > 1e-3 && prof > 1) {
-      const nx = Math.pow(Math.abs(fx) / W, n - 1) / W, nz = Math.pow(Math.max(0, (sx - M) / prof), n - 1) / prof
-      const l = Math.hypot(nx, nz) || 1
-      fx += Math.sign(s) * lado * nx / l; sx += lado * nz / l
-    }
-    sx = olho(fx, py, sx)
-  }
-  return [fx * S, (PY0 - py) * S, (sx - SX0) * S]
-}
-
 // orelha (folha de 5 vistas: perfil de 307 a 400 de altura, de 1015 a 1082 de fundo; de frente sai até fx 144).
 // A folha de detalhes dá 4,6 cm de altura e 1,5 cm de espessura; na escala da cabeça a orelha mede 6,3 cm de altura:
 // as réguas da folha de detalhes não batem com a cabeça (olho 2,6 x 3,6 cm, boca 3,8 x 5,0 cm). Valem as proporções.
 export const ORELHA = { py: 354, sz: 1044, raiz: 1082, a: 47, b: 38, abre: 0.45 }
-export function pontoOrelha(u, v) {
-  // u: volta pela borda (0 = em cima, 0,25 = para trás), v: do miolo (0) à borda (1)
-  const th = u * Math.PI * 2
-  const { a, b } = ORELHA
-  const r = v
-  // contorno em C: larga em cima, afinando no lóbulo; o lóbulo um pouco para a frente
-  const larg = b * (1 + 0.16 * Math.cos(th)) * (Math.cos(th) < -0.6 ? 0.85 : 1)
-  const py = ORELHA.py - a * r * Math.cos(th)
-  const sz = ORELHA.sz - larg * r * Math.sin(th) + 6 * r * Math.max(0, -Math.cos(th)) ** 2
-  // espessura: a hélice enrola na borda (menos no lóbulo), a anti-hélice faz um C por dentro, a concha afunda
-  const lobulo = Math.max(0, -Math.cos(th))
-  const rolo = Math.exp(-Math.pow((r - 0.88) / 0.1, 2)) * 9.5 * (1 - 0.7 * lobulo * lobulo)
-  const anti = Math.exp(-Math.pow((r - 0.6) / 0.09, 2)) * 3.5 * Math.max(0, 0.3 + Math.cos(th) * 0.7 + Math.sin(th) * 0.4)
-  const concha = -12 * Math.max(0, 1 - Math.pow(r / 0.5, 2)) * (1 - 0.6 * Math.max(0, Math.cos(th)))
-  const fora = 10 + rolo + anti + concha + 3 * lobulo * r
-  return { py, sz, fora }
-}
-
 // o desenho do rosto (para a tinta no shader), em px da folha: fx relativo ao centro, py
 export const ROSTO = {
   olho: { fx: 55, py: 301, meia: 26, cima: 12.5, baixo: 12, iris: 13 },
@@ -201,3 +119,108 @@ export const ROSTO = {
   narina: { fx: 13.5, py: 357 },
   boca: { meia: 37, py: 396.5, cima: 384, baixo: 410 },
 }
+
+// pescoço (folha de 5 vistas: frente 1124, trás 1014, meia largura 58): tronco de cone elíptico entrando na cabeça
+export const PESCOCO_NETO = { topo: 420, comp: 150, larg: 58, alarga: 505, abre: 0.55, frente: 1124, tras: 1014, desce: 470, recua: 0.25, recuaTras: 0.7 }
+// cores do shader (sRGB direto na tela): pele iluminada, sombra, lábio, íris, sobrancelha
+export const CORES_NETO = {
+  pele: [0.63, 0.35, 0.2], sombra: [0.4, 0.19, 0.11], labioCima: [0.4, 0.18, 0.11], labioBaixo: [0.6, 0.29, 0.19],
+  iris: [0.4, 0.22, 0.11], irisEscura: [0.16, 0.08, 0.045], sobrancelha: [0.11, 0.055, 0.035],
+}
+
+// ------------------------------------------------------------------ o motor (02/12/2026: uma função de várias formas)
+// criarForma(T) monta a superfície a partir das tabelas de uma forma. T traz a conversão (S em m por unidade de
+// tabela, PY0 e SX0) e `px`: o tamanho de 1 px da folha do neto na unidade da tabela (1 no neto; 0,684 numa forma em
+// mm), usado nas poucas constantes de tamanho do motor (espessura da pálpebra, da orelha...). py cresce para baixo.
+const g2 = (dx, dy) => Math.exp(-(dx * dx + dy * dy))
+const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * 0.25 }
+const passo = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+
+export function criarForma(T) {
+  const { S, PY0, SX0, TOPO, BASE, PERFIL, PLANO, LARGURA, MEIO, NUCA, CHATO, LARGO_BOSSA, MARCAS, LADOS, GLOBO, ORELHA } = T
+  const px = T.px ?? 1
+  const OL = T.ROSTO.olho
+  const MARCAS_EXTRA = T.MARCAS_LADO ?? [] // saliências na normal da seção, por (ângulo, py): a forma do Tripo usa
+  // a abertura do olho (e.x > 0 para fora, e.y > 0 para baixo), igual à do shader
+  function aberturaOlho(ex) {
+    const qx = Math.max(-1, Math.min(1, ex / OL.meia))
+    const topo = -OL.cima * (1 - qx * qx) * (1 - 0.14 * qx) + (-1 + 1.5 * qx) * px
+    const base = OL.baixo * Math.pow(Math.max(0, 1 - qx * qx), 0.85) * (1 + 0.08 * qx) + (-1 + 1.5 * qx) * px
+    return { topo, base }
+  }
+  function olho(fx, py, sx) {
+    const ex = Math.abs(fx) - GLOBO.fx, ey = py - GLOBO.py
+    const q = (ex / GLOBO.rx) ** 2 + (ey / GLOBO.ry) ** 2
+    if (q >= 1.6) return sx
+    // a frente do globo, um pouco inclinada para fora (o canto de fora fica bem atrás do de dentro)
+    const g = GLOBO.frente - GLOBO.rz + GLOBO.rz * Math.sqrt(Math.max(0, 1 - Math.min(1, q))) - 0.12 * ex
+    const { topo, base } = aberturaOlho(ex)
+    const dentro = Math.abs(ex) < OL.meia && ey > topo && ey < base
+    if (dentro) return q < 1 ? smax(sx, g, 2 * px) : sx
+    // a pálpebra: casca de ~2 px por cima do globo, grossa na borda e sumindo na dobra (7 px acima) ou embaixo
+    const acima = topo - ey, abaixo = ey - base
+    let t = 0
+    if (Math.abs(ex) < OL.meia + 2 * px) {
+      if (acima > 0) t = 2.2 * px * (1 - passo(5 * px, 11 * px, acima))
+      else if (abaixo > 0) t = 1.1 * px * (1 - passo(2 * px, 6 * px, abaixo))
+    }
+    const lid = g + t
+    return q < 1 ? smax(sx, lid, 3 * px) : sx
+  }
+  // ponto da superfície: u em [0, 1) dá a volta (0 = frente), v em [0, 1] vai do topo à base
+  function pontoCabeca(u, v) {
+    const py = TOPO + v * (BASE - TOPO)
+    const th = u * Math.PI * 2
+    const s = Math.sin(th), c = Math.cos(th)
+    const W = LARGURA(py), M = MEIO(py)
+    const frente = c >= 0
+    const n = frente ? CHATO(py) : (T.CHATO_NUCA ? T.CHATO_NUCA(py) : 2)
+    const ex = 2 / n
+    let fx = W * Math.sign(s) * Math.pow(Math.abs(s), ex)
+    const prof = frente ? PLANO(py) - M : M - NUCA(py)
+    let sx = M + (frente ? 1 : -1) * prof * Math.pow(Math.abs(c), frente || T.CHATO_NUCA ? ex : 1)
+    if (frente) {
+      // as saliências do perfil (nariz, lábios, queixo, sobrancelha) caem para os lados
+      const bossa = PERFIL(py) - PLANO(py)
+      const L = LARGO_BOSSA(py)
+      const q = Math.min(1, Math.abs(fx) / L)
+      sx += bossa * (q < 1 ? 0.5 + 0.5 * Math.cos(Math.PI * q) : 0)
+      for (const m of MARCAS) sx += m.a * g2((fx - m.fx) / m.rx, (py - m.py) / m.ry) * Math.pow(c, 0.5)
+    }
+    // têmpora e zigoma (e, nas formas destiladas, as saliências de lado e de trás): na normal da seção
+    const ang = Math.abs(Math.atan2(s, c))
+    let lado = 0
+    if (frente) for (const m of LADOS) lado += m.a * g2((ang - m.th) / m.dth, (py - m.py) / m.ry)
+    for (const m of MARCAS_EXTRA) lado += m.a * g2((ang - m.th) / m.dth, (py - m.py) / m.ry)
+    if (Math.abs(lado) > 1e-3 && prof > px) {
+      const nn = frente ? n : 2
+      const nx = Math.pow(Math.abs(fx) / W, nn - 1) / W, nz = Math.pow(Math.max(0, (frente ? sx - M : M - sx) / prof), nn - 1) / prof
+      const l = Math.hypot(nx, nz) || 1
+      fx += Math.sign(s) * lado * nx / l; sx += (frente ? 1 : -1) * lado * nz / l
+    }
+    if (frente) sx = olho(fx, py, sx)
+    return [fx * S, (PY0 - py) * S, (sx - SX0) * S]
+  }
+  function pontoOrelha(u, v) {
+    // u: volta pela borda (0 = em cima, 0,25 = para trás), v: do miolo (0) à borda (1)
+    const th = u * Math.PI * 2
+    const { a, b } = ORELHA
+    const r = v
+    // contorno em C: larga em cima, afinando no lóbulo; o lóbulo um pouco para a frente
+    const larg = b * (1 + 0.16 * Math.cos(th)) * (Math.cos(th) < -0.6 ? 0.85 : 1)
+    const py = ORELHA.py - a * r * Math.cos(th)
+    const sz = ORELHA.sz - larg * r * Math.sin(th) + 6 * px * r * Math.max(0, -Math.cos(th)) ** 2
+    // espessura: a hélice enrola na borda (menos no lóbulo), a anti-hélice faz um C por dentro, a concha afunda
+    const lobulo = Math.max(0, -Math.cos(th))
+    const rolo = Math.exp(-Math.pow((r - 0.88) / 0.1, 2)) * 9.5 * px * (1 - 0.7 * lobulo * lobulo)
+    const anti = Math.exp(-Math.pow((r - 0.6) / 0.09, 2)) * 3.5 * px * Math.max(0, 0.3 + Math.cos(th) * 0.7 + Math.sin(th) * 0.4)
+    const concha = -12 * px * Math.max(0, 1 - Math.pow(r / 0.5, 2)) * (1 - 0.6 * Math.max(0, Math.cos(th)))
+    const fora = 10 * px + rolo + anti + concha + 3 * px * lobulo * r
+    return { py, sz, fora }
+  }
+  return { ...T, px, aberturaOlho, pontoCabeca, pontoOrelha, PESCOCO: T.PESCOCO ?? PESCOCO_NETO, CORES: T.CORES ?? CORES_NETO, QUEIXO: T.QUEIXO ?? PY0 }
+}
+
+// a forma do neto (folhas de 02/12) e os nomes de antes (cabeca-malha.js, cabelo-gerar.mjs e corpo.js usam)
+export const NETO = criarForma({ S, PY0, SX0, px: 1, TOPO, BASE, PERFIL, PLANO, LARGURA, MEIO, NUCA, CHATO, LARGO_BOSSA, MARCAS, LADOS, GLOBO, ORELHA, ROSTO })
+export const pontoCabeca = NETO.pontoCabeca, pontoOrelha = NETO.pontoOrelha, aberturaOlho = NETO.aberturaOlho

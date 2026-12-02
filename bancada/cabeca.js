@@ -1,11 +1,16 @@
 // Bancada da cabeça do neto em código (01/12/2026). Parâmetros: ?vista=frente|tres|perfil|costas,
 // ?orto=frente|perfil|costas|cima[&incl=30] (câmera ortográfica casada pixel a pixel com a folha, para comparar), ?luz=<graus>, ?foto=1.
+// ?forma=tripo (02/12/2026): a cabeça destilada do Tripo (cabeca-forma-tripo.js, em mm) com o cabelo destilado
+// (ref/cabelo-tripo.json); a régua dela é o GLB do Tripo, não a folha (comparar em destilar/comparar.html).
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { S, FX0, PY0, SX0 } from './cabeca-forma.js'
-import { cabeca, orelha, pescoco, cabelo, U, VERT, FRAG, VERTC, FRAGC, FRAGH, VERTCAB } from './cabeca-malha.js'
+import { S, FX0, PY0, SX0, NETO } from './cabeca-forma.js'
+import { cabeca, orelha, pescoco, cabelo, U, VERT, fazerFRAG, VERTC, FRAGC, fazerFRAGH, VERTCAB } from './cabeca-malha.js'
 
 const P = new URLSearchParams(location.search)
+const TRIPO = P.get('forma') === 'tripo'
+const F = TRIPO ? (await import('./cabeca-forma-tripo.js')).TRIPO : NETO
+const FRAG = fazerFRAG(F), FRAGH = fazerFRAGH(F.CORES.cabelo)
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true })
 renderer.setPixelRatio(P.get('orto') ? 1 : Math.min(devicePixelRatio, 2))
 renderer.setSize(innerWidth, innerHeight)
@@ -20,7 +25,7 @@ const matC = new THREE.ShaderMaterial({ uniforms: { uLarg: { value: 1 } }, verte
 const matArame = new THREE.MeshBasicMaterial({ color: 0x2a1a14, wireframe: true })
 
 const t0 = performance.now()
-const partes = [cabeca(), orelha(1), orelha(-1), pescoco()]
+const partes = [cabeca(160, 210, F), orelha(1, 48, 18, F), orelha(-1, 48, 18, F), pescoco(F)]
 const grupo = new THREE.Group()
 const matPescoco = new THREE.ShaderMaterial({ uniforms: { ...U, uPescoco: { value: 1 }, uRosto: { value: 0 } }, vertexShader: VERT, fragmentShader: FRAG })
 for (const [k, g] of partes.entries()) { grupo.add(new THREE.Mesh(g, k === 1 || k === 2 ? matOrelha : k === 3 ? matPescoco : mat)); if (!P.get('orto')) grupo.add(new THREE.Mesh(g, matC)) }
@@ -30,7 +35,7 @@ const branco = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.Double
 if (P.get('mascara')) { renderer.setClearColor(0x000000, 1); const b = P.get('mascara') === 'cabelo' ? new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide }) : branco; for (const m of grupo.children) m.material = b }
 // cabelo (gerado por cabelo-gerar.mjs)
 if (!P.get('careca')) {
-  const g = await cabelo()
+  const g = await cabelo(TRIPO ? new URL('./ref/cabelo-tripo.json', import.meta.url) : undefined)
   partes.push(g)
   const mh = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERTCAB, fragmentShader: FRAGH })
   grupo.add(new THREE.Mesh(g, P.get('mascara') ? branco : mh))
