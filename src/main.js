@@ -67,6 +67,7 @@ import { atualizarLodArvores } from './mundo/lod-arvores.js'
 import { CameraTerceiraPessoa } from './jogador/camera.js'
 import { criarInteracoes } from './jogador/interacoes.js'
 import { carregarAvo } from './jogador/avo.js'
+import { carregarNetoTripo } from './jogador/neto-tripo.js'
 import { Aranhaverso } from './pos/aranhaverso.js'
 import { AranhaversoGpu } from './pos/aranhaverso-gpu.js'
 import { ResolucaoDinamica } from './render/resolucao-dinamica.js'
@@ -234,6 +235,18 @@ async function iniciar() {
       avo2 = a
       if (window.maresia) window.maresia.avo2 = a
     }).catch((e) => console.error('Avô do Tripo:', e)))
+  }
+  // o neto do Tripo para julgar no jogo (?netoTripo=pbr|toon|ambos), parado na frente de onde o jogo começa
+  const netoTripo = new URLSearchParams(location.search).get('netoTripo')
+  if (netoTripo) {
+    const modos = netoTripo === 'ambos' ? ['pbr', 'toon'] : [netoTripo]
+    modos.forEach((modo, i) => carregamentos.push(carregarNetoTripo(modo).then((n) => {
+      if (!n) return
+      const x = inicio.x + 2.2, z = inicio.z - 0.6 + i * 1.2
+      n.position.set(x, alturaChao(x, z), z)
+      n.rotation.y = -Math.PI / 2 // de frente para o jogador
+      cena.add(n)
+    }).catch((e) => console.error('Neto do Tripo:', e))))
   }
   const cam = new CameraTerceiraPessoa(camera, canvas, cfg, yawCamInicio)
   const interacoes = criarInteracoes({ jogador, fisica, lugares, camera })

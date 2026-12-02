@@ -1,0 +1,18 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>ver GLB</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#c4c4c6}</style></head><body>
+<script type="module">
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+const P = new URLSearchParams(location.search)
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); r.setClearColor(0xc4c4c6); document.body.appendChild(r.domElement)
+const cena = new THREE.Scene(); cena.add(new THREE.HemisphereLight(0xffffff, 0x886655, 1.2)); const s = new THREE.DirectionalLight(0xffffff, 2); s.position.set(1, 2, 2); cena.add(s)
+const g = await new GLTFLoader().loadAsync(P.get('arq') || './ref/tripo-1.glb')
+cena.add(g.scene); g.scene.updateMatrixWorld(true)
+const caixa = new THREE.Box3().setFromObject(g.scene), c = caixa.getCenter(new THREE.Vector3()), t = caixa.getSize(new THREE.Vector3()).length()
+const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.01, 100)
+const a = Number(P.get('ang') || 30) * Math.PI / 180, e = Number(P.get('alt') || 15) * Math.PI / 180
+cam.position.set(c.x + Math.sin(a) * Math.cos(e) * t * 1.7, c.y + Math.sin(e) * t * 1.7, c.z + Math.cos(a) * Math.cos(e) * t * 1.7); cam.lookAt(c)
+const ctl = new OrbitControls(cam, r.domElement); ctl.target.copy(c)
+if (P.get('foto')) { ctl.update(); r.render(cena, cam); window.__pronto = true } else { r.setAnimationLoop(() => { ctl.update(); r.render(cena, cam) }); window.__pronto = true }
+</script></body></html>
