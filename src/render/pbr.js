@@ -102,4 +102,19 @@ export function tomAces(x, exposicao = 1) {
   const b = v * (0.983729 * v + 0.432951) + 0.238081
   return Math.min(1, Math.max(0, a / b))
 }
-export function tomAcesInverso(y) { return y } // esqueleto (etapa 2): ainda sem a conta
+// o inverso do ajuste: (1 - 0,983729 y) v² + (0,0245786 - 0,432951 y) v - (0,000090537 + 0,238081 y) = 0, a raiz
+// positiva; y até 0,98 (o ajuste não chega a 1)
+export function tomAcesInverso(y, exposicao = 1) {
+  const t = Math.min(Math.max(y, 0), 0.98)
+  const A = 1 - 0.983729 * t, B = 0.0245786 - 0.432951 * t, C = -(0.000090537 + 0.238081 * t)
+  const v = (-B + Math.sqrt(B * B - 4 * A * C)) / (2 * A)
+  return (v * 0.6) / exposicao
+}
+// a mesma conta em TSL, canal a canal (o céu do PBR); e o número que ela lê (sincronizarPbr, pbr-tsl.js)
+export const uPbrTom = { exposicao: { value: 0.8 }, ceuInverso: { value: 1 } }
+export function tslTomAcesInverso(W, cor, exposicao) {
+  const t = W.clamp(cor, 0.0, 0.98)
+  const A = W.float(1.0).sub(t.mul(0.983729)), B = W.float(0.0245786).sub(t.mul(0.432951)), C = t.mul(0.238081).add(0.000090537).negate()
+  const v = B.negate().add(W.sqrt(B.mul(B).sub(A.mul(C).mul(4.0)))).div(A.mul(2.0))
+  return v.mul(0.6).div(exposicao)
+}
