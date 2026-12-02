@@ -673,6 +673,20 @@ export function aplicarHoraDeAbrir(cfg, busca) {
   cfg.tempo.hora = Number.isFinite(h) ? ((h % 24) + 24) % 24 : PADRAO.tempo.hora
 }
 
+// Corpos do jogador que o jogo sabe carregar (corpo.js); o painel e a URL escolhem desta lista
+export const MODELOS_JOGADOR = ['neto-v6', 'neto-tripo', 'neto-tripo-u10', 'neto-tripo-partes', 'neto-tripo-p2', 'neto-vestido', 'neto', 'boneco']
+
+// Jogador pela URL (02/12/2026): ?jogador=neto-tripo-u10 troca o corpo só nesta abertura, sem gravar no salvo
+// (o painel salva cfg inteiro; quem abriu sem ?jogador volta ao que estava).
+export function aplicarJogadorDaUrl(cfg, busca) {
+  const m = new URLSearchParams(busca || '').get('jogador')
+  if (!m || !MODELOS_JOGADOR.includes(m)) return false
+  if (!modeloAntesDaUrl.has(cfg)) modeloAntesDaUrl.set(cfg, cfg.personagem.modeloJogador)
+  cfg.personagem.modeloJogador = m
+  return true
+}
+const modeloAntesDaUrl = new WeakMap() // o que volta para o salvo quando o painel grava
+
 export function carregarConfig() {
   const cfg = copiaProfunda(PADRAO)
   try {
@@ -681,6 +695,7 @@ export function carregarConfig() {
   } catch { /* navegador sem storage: segue com o padrão */ }
   aplicarModoLeve(cfg, globalThis.location?.search)
   aplicarHoraDeAbrir(cfg, globalThis.location?.search)
+  aplicarJogadorDaUrl(cfg, globalThis.location?.search)
   // ?fatia: prende o jogador na fatia vertical da Praia do Peixe (ajuda de quem trabalha nela)
   if (new URLSearchParams(globalThis.location?.search || '').has('fatia')) cfg.fatia.travar = true
   // perfil de qualidade (24/10/2026): ?qualidade=alto|medio|baixo|auto na URL, por cima do salvo, só nesta abertura
@@ -692,7 +707,13 @@ export function carregarConfig() {
 }
 
 export function salvarConfig(cfg) {
-  try { localStorage.setItem(CHAVE, JSON.stringify(cfg)) } catch { /* ignora */ }
+  try { localStorage.setItem(CHAVE, JSON.stringify(paraSalvar(cfg))) } catch { /* ignora */ }
+}
+
+// o que a URL trocou só nesta abertura não vai para o salvo
+export function paraSalvar(cfg) {
+  if (!modeloAntesDaUrl.has(cfg)) return cfg
+  return { ...cfg, personagem: { ...cfg.personagem, modeloJogador: modeloAntesDaUrl.get(cfg) } }
 }
 
 export function restaurarPadrao(cfg) {

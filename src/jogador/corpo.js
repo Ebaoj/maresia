@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { criarBoneco, criarEsqueleto } from './esqueleto.js'
 import { carregarMovimentosMixamo, converter, repouso, ossosPorNome, anexarDedos } from './retarget.js'
 import { carregarNeto } from './neto.js'
+import { pbrLigado } from '../render/pbr.js'
 import { Animador } from './animador.js'
 import { criarNadoCrawl } from './nado-crawl.js'
 import { BancoDeMovimento, espelhar } from './motion-matching.js'
@@ -73,8 +74,10 @@ export async function carregarCorpo({ modelo = 'neto', chapeu = false, rostoDese
   let alvo = { raiz: boneco.raiz, ossos: boneco.ossos, esqueleto: boneco.esqueleto }
   let adaptar = (c) => c
   if (modelo.startsWith('neto')) {
-    const arquivo = { 'neto-tripo': '/arte/finais/neto-tripo.glb', 'neto-tripo-partes': '/arte/finais/neto-tripo-partes.glb', 'neto-tripo-p2': '/arte/finais/neto-tripo-p2.glb', 'neto-vestido': '/arte/finais/neto-vestido.glb', 'neto-v6': '/arte/finais/neto-v6-corpo.glb' }[modelo]
-    const neto = await carregarNeto(arquivo ? { arquivo, ombros: 1, maosAnimadas: true } : { chapeu, semRosto: rostoDesenhado, ombros, folgaCamisa, maosAnimadas: true })
+    const arquivo = { 'neto-tripo': '/arte/finais/neto-tripo.glb', 'neto-tripo-u10': '/arte/finais/neto-tripo-u10.glb', 'neto-tripo-partes': '/arte/finais/neto-tripo-partes.glb', 'neto-tripo-p2': '/arte/finais/neto-tripo-p2.glb', 'neto-vestido': '/arte/finais/neto-vestido.glb', 'neto-v6': '/arte/finais/neto-v6-corpo.glb' }[modelo]
+    // no ?pbr=1 o neto do Tripo fica com o material dele (cor, aspereza e relevo); sem a chave, toon
+    const pbr = modelo.startsWith('neto-tripo') && pbrLigado()
+    const neto = await carregarNeto(arquivo ? { arquivo, ombros: 1, maosAnimadas: true, pbr } : { chapeu, semRosto: rostoDesenhado, ombros, folgaCamisa, maosAnimadas: true })
     if (neto) { alvo = neto; adaptar = criarAdaptador(neto) } else console.warn('Corpo: o neto não carregou; fica o boneco')
   }
   // tecido solto: prepara antes de qualquer pose (precisa do repouso)

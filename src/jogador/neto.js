@@ -67,7 +67,8 @@ function chapeuDePalha() {
 // ombros: encolhe a clavícula (1 = como veio do modelo). O modelo tem 36 cm entre os ombros, proporção
 // de adulto; um menino de 14 anos fica perto de 33 cm (o Joabe achou largo, 16/10/2026)
 // arquivo: outro modelo do neto (o do Tripo, 17/10/2026: uma malha com roupa e rosto pintados na textura)
-export async function carregarNeto({ chapeu = false, semRosto = false, ombros = 0.9, folgaCamisa = 0.012, arquivo = null, maosAnimadas = false } = {}) {
+// pbr: mantém o material que veio no arquivo (o do Tripo é PBR), em vez do toon do jogo
+export async function carregarNeto({ chapeu = false, semRosto = false, ombros = 0.9, folgaCamisa = 0.012, arquivo = null, maosAnimadas = false, pbr = false } = {}) {
   let g
   let liso = false
   if (arquivo) {
@@ -83,7 +84,8 @@ export async function carregarNeto({ chapeu = false, semRosto = false, ombros = 
   raiz.traverse((o) => {
     if (!o.isSkinnedMesh) return
     if (arquivo) o.userData.tripo = true // do Tripo: tudo é textura pintada, até os pedaços pequenos
-    o.material = materialPara(o)
+    if (!pbr) o.material = materialPara(o)
+    else if (o.material?.map) o.material.map.colorSpace = THREE.SRGBColorSpace
     o.castShadow = true
     o.receiveShadow = true
     o.frustumCulled = false
