@@ -187,7 +187,8 @@ export const PADRAO = {
     // como superfície), 'neto-vestido' (o de 17/10), 'neto-tripo' (o menino do Tripo), 'neto' (MakeHuman,
     // arte/finais/neto-mpfb.glb) ou 'boneco' (cápsulas, para testes); recarregar. Nome novo para o valor salvo
     // no navegador de antes não passar por cima
-    modeloJogador: 'neto-v6',
+    // 02/12/2026: padrão 'neto-tripo-u10' (o neto novo do Tripo com esqueleto Mixamo; Joabe: "sim")
+    modeloJogador: 'neto-tripo-u10',
     chapeu: false,         // chapéu de palha no neto (o Joabe tirou em 16/10/2026); recarregar
     ombros: 0.9,           // largura dos ombros do neto (1 = como veio do modelo, largo de adulto); recarregar
     folgaCamisa: 0.012,    // folga máxima da camisa sobre a pele no ombro e na manga, em metros (0 = como veio); recarregar
@@ -249,8 +250,11 @@ export const PADRAO = {
     multiplos: 1.0,        // cópias do corpo em retícula ficando para trás na corrida e no pulo (0 desliga)
   },
   camera: {
-    distancia: 5.0,        // fatia: câmera mais perto e mais baixa, composta como ilustração
-    altura: 1.0,
+    // 02/12/2026: na altura dos olhos do neto (Joabe: "a camera mais baixa, na altura dele"; era 5 m, 1 m e 0,22 rad,
+    // a lente a ~2,1 m olhando de cima)
+    distancia: 3.2,
+    altura: 1.12,
+    inclinacao: 0.04,      // rad para baixo ao abrir (arrastar muda)
     fov: 50,
     inclinacaoCorrida: 0.05,
   },
@@ -642,6 +646,14 @@ export const PADRAO_MUDOU = [
   ['estilo.brilho', 0.7, 0],
   ['marcos.metalNivelSombra', 0.55, 0.81], // o metal acompanha a sombra do jogo (a dele tem de ficar acima)
   ['desempenho.renderizador', 'webgl', 'webgpu'], // 01/12/2026: WebGPU como padrão do jogo
+  // 02/12/2026: PBR padrão com o tom contra o lavado; o neto do Tripo e a câmera na altura dele (Joabe: "sim")
+  ['estilo.pbrExposicao', 1.0, 0.8],
+  ['estilo.pbrTom', 'agx', 'aces'],
+  ['estilo.pbrAmbiente', 1.0, 0.5],
+  ['estilo.pbrCeu', 1.0, 0.6],
+  ['personagem.modeloJogador', 'neto-v6', 'neto-tripo-u10'],
+  ['camera.altura', 1.0, 1.12],
+  ['camera.distancia', 5.0, 3.2],
 ]
 
 export function migrarPadroes(salvo) {

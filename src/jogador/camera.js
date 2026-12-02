@@ -18,7 +18,7 @@ export class CameraTerceiraPessoa {
     this.camera = camera
     this.cfg = cfg
     this.yaw = yaw
-    this.pitch = 0.22
+    this.pitch = cfg.camera.inclinacao ?? 0.22
     // ?camera=baixa: na altura dos olhos do neto (camera-url.js), só nesta abertura
     const daUrl = cameraDaUrl()
     if (daUrl) {
