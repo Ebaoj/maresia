@@ -34,6 +34,15 @@ export function sincronizarPbr(cfg) {
 
 let Classe = null
 
+// quanto do sol atravessa a folha (antes do dia e da translucidez do material): s = para o sol, v = para a câmera,
+// n = a normal da folha; tudo normalizado, no mundo
+export function pesoTranslucido(W, { s, v, n }) {
+  const { pow, max, dot } = W
+  const atras = pow(max(dot(v.negate(), s), 0.0), 4.0)
+  const verso = max(dot(n, s).negate(), 0.0)
+  return atras.mul(0.7).add(verso.mul(0.3))
+}
+
 function criarClasse(W) {
   const { vec3, vec4, float, mix, max, dot, abs, pow, normalize, texture, positionWorld, diffuseColor, varyingProperty, mrt,
     attribute, step, min, smoothstep, cameraViewMatrix, faceDirection, materialRoughness, cameraPosition } = W
@@ -138,10 +147,8 @@ function criarClasse(W) {
       const v = normalize(cameraPosition.sub(positionWorld))
       const n0 = normalize(this.nMundo)
       const n = this.side === 2 ? n0.mul(faceDirection) : n0
-      const atras = pow(max(dot(v.negate(), s), 0.0), 4.0)
-      const verso = max(dot(n, s).negate(), 0.0)
       const dia = smoothstep(0.0, 0.15, s.y).mul(float(1.0).sub(ref(globais.uNoite)))
-      let k = atras.mul(0.7).add(verso.mul(0.3)).mul(dia).mul(this.translucidez)
+      let k = pesoTranslucido(W, { s, v, n }).mul(dia).mul(this.translucidez)
       if (this.translucidezAlt) k = k.mul(step(0.5, attribute('aTexAlt', 'float')))
       return diffuseColor.rgb.mul(ref(globais.uSolCor)).mul(ref(globais.uSolInt)).mul(vec3(1.0, 1.0, 0.7)).mul(k).mul(1 / Math.PI)
     }
