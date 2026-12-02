@@ -12,6 +12,7 @@ export function montarWgsl(W, material, geometria = null) {
   }
   const renderer = new W.WebGPURenderer()
   renderer._bindings = undefined // sem o dispositivo: os grupos de ligação ficam só no builder
+  renderer.hasFeature = () => false // (as texturas perguntam; sem o dispositivo, o básico)
   const b = new W.WGSLNodeBuilder(new THREE.Mesh(geo, material), renderer)
   b.scene = new THREE.Scene()
   b.camera = new THREE.PerspectiveCamera()

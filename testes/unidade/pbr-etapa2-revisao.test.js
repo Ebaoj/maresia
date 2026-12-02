@@ -6,7 +6,14 @@
 import { describe, expect, it, beforeAll, afterAll } from 'vitest'
 import * as THREE from 'three'
 import { ligarPbr, tslTomAcesInverso, uPbrTom } from '../../src/render/pbr.js'
-import { pesoTranslucido } from '../../src/render/pbr-tsl.js'
+import { pesoTranslucido, materialDoPintado } from '../../src/render/pbr-tsl.js'
+import * as WG from 'three/webgpu'
+import * as TSL from 'three/tsl'
+import { usarModulo } from '../../src/render/gpu/comum.js'
+import { definirCarregadorPbr } from '../../src/render/pbr.js'
+import { criarGrama } from '../../src/mundo/grama.js'
+import { domFalso } from './apoio/dom-falso.js'
+import { montarWgsl } from './apoio/wgsl.js'
 import { criarCeu } from '../../src/mundo/ceu.js'
 import { PADRAO } from '../../src/config.js'
 import { globais } from '../../src/globais.js'
@@ -113,6 +120,23 @@ describe('A3 translucidez: a mesma luz nas duas faces da folha', () => {
       expect(a).toBeGreaterThan(0.1)
       expect(Math.abs(a - b)).toBeLessThan(1e-9)
     }
+  })
+  it('o material PBR da grama (duas faces, translúcido) monta o shader WGSL com a conta nova', () => {
+    const W = { ...TSL, ...WG }
+    usarModulo(W)
+    domFalso()
+    ligarPbr(true)
+    definirCarregadorPbr((url) => { const t = new THREE.Texture(); t.name = url; return t })
+    const cena = new THREE.Scene()
+    const mapa = { textura: new THREE.Texture(), uMapa: new THREE.Vector4(0, 0, 100, 1), uMapaTam: new THREE.Vector2(1, 1) }
+    const toque = { tToque: { value: new THREE.Texture() }, uToqueCentro: { value: new THREE.Vector2() }, uToqueArea: { value: 10 } }
+    const cfg = JSON.parse(JSON.stringify(PADRAO))
+    cfg.grama.quantidade = 64
+    criarGrama(cena, mapa, cfg, toque)
+    const g = cena.getObjectByName('grama').children[0]
+    const p = materialDoPintado(g.material, true)
+    expect(p.translucidez).toBeGreaterThan(0)
+    expect(montarWgsl(W, p, g.geometry).frag).toMatch(/sign\(/)
   })
   it('sol e câmera do mesmo lado da folha: só o termo de contraluz (que aqui é zero)', () => {
     const s = [1, 0.3, 0], v = [1, 0.2, 0.3]

@@ -110,11 +110,51 @@ export function tomAcesInverso(y, exposicao = 1) {
   const v = (-B + Math.sqrt(B * B - 4 * A * C)) / (2 * A)
   return (v * 0.6) / exposicao
 }
-// a mesma conta em TSL, canal a canal (o céu do PBR); e o número que ela lê (sincronizarPbr, pbr-tsl.js)
+// O ACES do three com cor (ToneMappingFunctions.js, acesFilmicToneMapping): exposição / 0,6, matriz de entrada, o
+// ajuste canal a canal, matriz de saída e o corte em 0..1. As matrizes misturam os canais: no cinza se anulam, na cor
+// não (o rosa das 18h18 saía salmão claro com o inverso só da curva, revisão da etapa 2). Matrizes por linha, como o
+// mat3 de 9 números do TSL (Matrix3.set)
+export const ACES_ENTRADA = [0.59719, 0.35458, 0.04823, 0.07600, 0.90834, 0.01566, 0.02840, 0.13383, 0.83777]
+export const ACES_SAIDA = [1.60475, -0.53108, -0.07367, -0.10208, 1.10813, -0.00605, -0.00327, -0.07276, 1.07602]
+const inversaPorLinha = (m) => {
+  const e = new THREE.Matrix3().set(...m).invert().elements // elements é por coluna
+  return [e[0], e[3], e[6], e[1], e[4], e[7], e[2], e[5], e[8]]
+}
+export const ACES_ENTRADA_INV = inversaPorLinha(ACES_ENTRADA)
+export const ACES_SAIDA_INV = inversaPorLinha(ACES_SAIDA)
+const vezes = (m, c) => [0, 1, 2].map((i) => m[i * 3] * c[0] + m[i * 3 + 1] * c[1] + m[i * 3 + 2] * c[2])
+const ajuste = (v) => (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.432951) + 0.238081)
+// a raiz positiva do ajuste (tomAcesInverso sem a exposição)
+const ajusteInverso = (y) => tomAcesInverso(y, 0.6)
+
+// [r, g, b] linear -> [r, g, b] na tela (antes da passagem para sRGB), em JS
+export function tomAcesCor(c, exposicao = 1) {
+  const v = vezes(ACES_ENTRADA, c.map((x) => (x * exposicao) / 0.6)).map(ajuste)
+  return vezes(ACES_SAIDA, v).map((x) => Math.min(1, Math.max(0, x)))
+}
+// o inverso exato: a cor linear que sai como c depois do ACES do three (inversa da saída, inverso do ajuste canal a
+// canal, inversa da entrada, exposição). O que o ACES não alcança (canal acima de 0,98 depois da inversa da saída) e
+// o negativo (fora da gama) ficam no limite
+export function tomAcesInversoCor(c, exposicao = 1) {
+  const v = vezes(ACES_SAIDA_INV, c).map(ajusteInverso)
+  return vezes(ACES_ENTRADA_INV, v).map((x) => Math.max(0, (x * 0.6) / exposicao))
+}
+// A cor da névoa no PBR (ceu.js) com o céu pelo inverso: a névoa do three entra antes do tom e o céu sai com a cor da
+// paleta, então a névoa crua ficava muito mais escura que o céu logo acima dela (degrau no horizonte, revisão da etapa
+// 2). Aqui a névoa sai na tela com a mesma distância do céu do horizonte que tinha quando os dois passavam pelo mesmo
+// ACES (etapa 1): na tela, o horizonte da paleta mais (névoa - horizonte) depois do tom. Devolve a cor linear de entrada
+export function nevoaPbr(nevoa, horizonte, exposicao = 1) {
+  const a = tomAcesCor(nevoa, exposicao), b = tomAcesCor(horizonte, exposicao)
+  const tela = horizonte.map((h, i) => Math.min(0.98, Math.max(0, h + a[i] - b[i])))
+  return tomAcesInversoCor(tela, exposicao)
+}
+
+// a mesma conta do inverso em TSL (o céu do PBR); e o número que ela lê (sincronizarPbr, pbr-tsl.js)
 export const uPbrTom = { exposicao: { value: 0.8 }, ceuInverso: { value: 1 } }
 export function tslTomAcesInverso(W, cor, exposicao) {
-  const t = W.clamp(cor, 0.0, 0.98)
+  const v = W.mat3(...ACES_SAIDA_INV).mul(cor)
+  const t = W.clamp(v, 0.0, 0.98)
   const A = W.float(1.0).sub(t.mul(0.983729)), B = W.float(0.0245786).sub(t.mul(0.432951)), C = t.mul(0.238081).add(0.000090537).negate()
-  const v = B.negate().add(W.sqrt(B.mul(B).sub(A.mul(C).mul(4.0)))).div(A.mul(2.0))
-  return v.mul(0.6).div(exposicao)
+  const u = B.negate().add(W.sqrt(B.mul(B).sub(A.mul(C).mul(4.0)))).div(A.mul(2.0))
+  return W.max(W.mat3(...ACES_ENTRADA_INV).mul(u), 0.0).mul(0.6).div(exposicao)
 }

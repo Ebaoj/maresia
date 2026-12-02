@@ -2,7 +2,7 @@
 // Cada hora do dia tem uma paleta; entre elas, as cores se misturam.
 
 import * as THREE from 'three'
-import { pbrLigado } from '../render/pbr.js'
+import { pbrLigado, uPbrTom, nevoaPbr } from '../render/pbr.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { globais } from '../globais.js'
 import { gradienteToon, pintar } from '../materiais.js'
@@ -240,6 +240,9 @@ export function criarCeu(cena, cfg = null) {
       globais.uArCor.value.copy(p.hor).lerp(p.topo, 0.45 * (1 - quente))
     }
     const nevoa = p.hor.clone().lerp(p.topo, 0.25)
+    // PBR com o céu pelo inverso do ACES (ceu-pintado.js): a névoa (e quem funde com o céu pela uNevoaCor, serras e
+    // telhados de longe) leva a mesma compensação, senão o fundo enevoado fica bem mais escuro que o céu logo acima
+    if (pbrLigado() && uPbrTom.ceuInverso.value === 1) nevoa.fromArray(nevoaPbr(nevoa.toArray(), p.hor.toArray(), uPbrTom.exposicao.value))
     cena.fog.color.copy(nevoa)
     cena.fog.near = cfg.mundo.nevoaPerto
     cena.fog.far = cfg.mundo.nevoaLonge

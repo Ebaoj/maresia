@@ -159,8 +159,6 @@ export function ceuTsl({ W, ref }, u, pbr = pbrLigado()) {
     return mix(mix(h2(i), h2(i.add(vec2(1, 0))), uu.x), mix(h2(i.add(vec2(0, 1))), h2(i.add(vec2(1, 1))), uu.x), uu.y)
   }).setLayout({ name: 'ceuVn', type: 'float', inputs: [{ name: 'p', type: 'vec2' }] })
   const pintarCumulos = tslCumulos(W, U, h2, vn) // ceu-cumulos.js
-  const kP = float(pbr ? 0 : 1) // a pincelada da tinta (o PBR não tem)
-  const P = pbr ? float(0) : U.uArcCeuPincel // risco de pincel seco e grão
   const vDir = varying(normalize(positionLocal))
   const m = new W.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false })
   // gl_Position = p.xyww: o céu fica no fundo da profundidade
@@ -183,25 +181,28 @@ export function ceuTsl({ W, ref }, u, pbr = pbrLigado()) {
       const expoente = mix(float(0.55), float(0.42), U.uArcPintado)
       // (sertão: o azul fundo só no alto; uCeuRampa = altura em que ele chega)
       const tBase = mix(pow(y, expoente), pow(smoothstep(0.0, U.uCeuRampa, y), U.uCeuRampa.mul(0.6).add(0.6)), U.uArcPintado)
-      const t = clamp(tBase.add(traco.sub(0.5).mul(mix(float(0.42), float(0.16), U.uArcPintado)).mul(U.uArcCeu).mul(kP)), 0.0, 1.0)
+      // (o PBR não tem a pincelada da tinta: nem o traço, nem a temperatura, nem os riscos e o grão; fora do shader)
+      const t = pbr ? clamp(tBase, 0.0, 1.0) : clamp(tBase.add(traco.sub(0.5).mul(mix(float(0.42), float(0.16), U.uArcPintado)).mul(U.uArcCeu)), 0.0, 1.0)
       // três paradas (3b): horizonte, meio claro e alto (duas davam cinza barrento no meio)
       cor.assign(mix(mix(U.uHor, U.uMeio, clamp(t.mul(2.0), 0.0, 1.0)), U.uTopo, clamp(t.mul(2.0).sub(1.0), 0.0, 1.0)))
       // uma faixa quente rente ao horizonte: o maresia de Fortaleza
       const baixo = smoothstep(0.0, 0.08, y).oneMinus().mul(U.uArcPintado)
       // (meio-dia de agosto, uAzul: o céu limpo da estação seca não tem essa faixa)
       cor.assign(mix(cor, mix(U.uHor, U.uSolCor, 0.3), baixo.mul(0.45).mul(float(1.0).sub(U.uNoite)).mul(float(1.0).sub(U.uAzul))))
-      const tempT = vn(vec2(az.mul(0.8), yP.mul(6.0)).add(21.0)).sub(0.5).mul(0.16).mul(U.uArcCeu).mul(kP)
-      cor.mulAssign(vec3(float(1.0).add(tempT), 1.0, float(1.0).sub(tempT)))
-      // RISCOS DE PINCEL SECO (item 5): pinceladas diagonais longas e grão fino preso ao céu
-      const diagU = az.mul(2.2).add(yP.mul(7.0))
-      const diagV = yP.mul(7.0).sub(az.mul(2.2))
-      const risco = vn(vec2(diagU.mul(0.7), diagV.mul(11.0)).add(51.0))
-      const riscoClaro = smoothstep(0.72, 0.86, vn(vec2(diagU.mul(1.3), diagV.mul(26.0)).add(61.0)))
-      // (meio-dia de agosto: o céu limpo tem bem menos risco de pincel)
-      const limpo = float(1.0).sub(U.uAzul.mul(0.65))
-      cor.mulAssign(float(1.0).add(risco.sub(0.5).mul(0.14).mul(P).mul(limpo)))
-      cor.assign(mix(cor, mix(U.uMeio, vec3(1.0), 0.3), riscoClaro.mul(0.16).mul(P).mul(float(1.0).sub(U.uNoite)).mul(smoothstep(0.05, 0.3, y)).mul(limpo)))
-      cor.mulAssign(float(1.0).add(hash(floor(d.mul(700.0))).sub(0.5).mul(0.06).mul(P)))
+      if (!pbr) {
+        const tempT = vn(vec2(az.mul(0.8), yP.mul(6.0)).add(21.0)).sub(0.5).mul(0.16).mul(U.uArcCeu)
+        cor.mulAssign(vec3(float(1.0).add(tempT), 1.0, float(1.0).sub(tempT)))
+        // RISCOS DE PINCEL SECO (item 5): pinceladas diagonais longas e grão fino preso ao céu
+        const diagU = az.mul(2.2).add(yP.mul(7.0))
+        const diagV = yP.mul(7.0).sub(az.mul(2.2))
+        const risco = vn(vec2(diagU.mul(0.7), diagV.mul(11.0)).add(51.0))
+        const riscoClaro = smoothstep(0.72, 0.86, vn(vec2(diagU.mul(1.3), diagV.mul(26.0)).add(61.0)))
+        // (meio-dia de agosto: o céu limpo tem bem menos risco de pincel)
+        const limpo = float(1.0).sub(U.uAzul.mul(0.65))
+        cor.mulAssign(float(1.0).add(risco.sub(0.5).mul(0.14).mul(U.uArcCeuPincel).mul(limpo)))
+        cor.assign(mix(cor, mix(U.uMeio, vec3(1.0), 0.3), riscoClaro.mul(0.16).mul(U.uArcCeuPincel).mul(float(1.0).sub(U.uNoite)).mul(smoothstep(0.05, 0.3, y)).mul(limpo)))
+        cor.mulAssign(float(1.0).add(hash(floor(d.mul(700.0))).sub(0.5).mul(0.06).mul(U.uArcCeuPincel)))
+      }
       const sA = dot(d, normalize(U.uSolDir))
       // o quente em volta do sol: no céu pintado só perto dele
       const lavaSol = mix(smoothstep(0.55, 1.0, sA).mul(0.38), smoothstep(0.78, 1.0, sA).mul(0.28), U.uArcPintado)
