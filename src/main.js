@@ -81,6 +81,9 @@ import { criarHud } from './ui/hud.js'
 import { criarPainel } from './ui/painel.js'
 import { criarSom } from './audio.js'
 import { marcar as marcarEvento } from './debug/marcas.js'
+import { lerChavePbr, ligarPbr, pbrLigado, precarregarPbr } from './render/pbr.js'
+import { sincronizarPbr } from './render/pbr-tsl.js'
+import { AmbientePbr } from './render/ambiente-pbr.js'
 
 const cfg = carregarConfig()
 definirTonsLuz(cfg.estilo.visual === 'arcane' ? 'liso' : cfg.estilo.tonsLuz) // antes de qualquer material ser criado (Arcane: as faixas são do pintor de luz)
@@ -115,6 +118,10 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms))
 async function iniciar() {
   await esperar(50) // deixa a capa de carregamento aparecer antes do trabalho pesado
   ;({ renderer, webgpu } = await criarRenderizador(cfg, canvas))
+  // chave de teste ?pbr=1 (render/pbr.js): visual realista, só no WebGPU e só nesta abertura (no WebGL é ignorada)
+  ligarPbr(webgpu && lerChavePbr())
+  if (lerChavePbr() && !webgpu) console.warn('?pbr=1 só vale no WebGPU: o jogo abre pintado')
+  const texturasPbr = pbrLigado() ? precarregarPbr() : null // as 9 realistas, prontas antes do primeiro quadro
   ligarMotorPlaca(webgpu && cfg.desempenho.motorPlaca) // antes de criar o mundo: instanciarEmBlocos consulta
 
   const tempos = {}
@@ -130,6 +137,7 @@ async function iniciar() {
   marcar('terreno')
   const { mapaAltura } = terreno
   const ceu = criarCeu(cena, cfg)
+  const ambientePbr = pbrLigado() ? new AmbientePbr(renderer, cena, moduloWebgpu()) : null // luz de céu de verdade no PBR
   // sombra de perto (21/10/2026): mapa pequeno e denso em volta do jogador, misturado ao do sol (render/sombra-perto.js)
   const sombraPerto = new SombraPerto({ cena, sol: ceu.sol, cfg, W: webgpu ? moduloWebgpu() : null })
   const toque = criarToque(renderer, mapaAltura, cfg)
@@ -392,6 +400,7 @@ async function iniciar() {
     frenteCam.normalize()
     centroSombra.copy(jogador.pos).addScaledVector(frenteCam, 30)
     const paleta = ceu.atualizar(cfg.tempo.hora, centroSombra, dt, cfg)
+    if (ambientePbr) { sincronizarPbr(cfg); ambientePbr.atualizar(paleta, cfg.tempo.hora, cfg) }
     centroPerto.copy(jogador.pos).addScaledVector(frenteCam, cfg.mundo.sombraPertoAFrente ?? 8)
     sombraPerto.atualizar(ceu.dirContinua, centroPerto)
     horizonte.atualizar(paleta)
@@ -500,6 +509,7 @@ async function iniciar() {
   // motor guiado pela placa (KAN-72): ainda na capa de carregamento, as malhas da vg e os programas dela ficam
   // prontos (sem isso as árvores apareciam de 2 a 4 s depois do resto); materiais já na versão do WebGPU antes
   // (o compileAsync da vg monta listas de desenho e precisa das matrizes do mundo já calculadas)
+  if (texturasPbr) await texturasPbr // antes de qualquer shader do WebGPU usar as texturas realistas
   if (webgpu) { prepararCenaWebgpu(cena); cena.updateMatrixWorld(); await prepararMotorPlaca(renderer, cena, camera) }
 
   const contadorFps = criarContadorFps(cfg, () => (governador && governador.degrau > 0 ? governador.nome : ''))
@@ -575,6 +585,7 @@ async function iniciar() {
   }
   window.maresia = { ferrovia: () => ferrovia, cfg, jogador, cena, renderer, cam, estatistica, pos, cacheSombra, sombraPerto, irPara, teclas, passo, controle, canvas, governador, telemetria: tele, pixelRatio: () => renderer.getPixelRatio(), toque, areia, fisica, interacoes, grama, lugares, particulas, fogareiros: FOGAREIROS, tamanhoFixo, resolucaoDinamica: dinamica, webgpu, atores: () => atores, pronto: Promise.allSettled(carregamentos), predios, quadras, recusa: RECUSA, frente, vida1932, pessoas, ocupacao1932: ocup1932, urubu, marcos1932,
     // para os testes: o módulo three/webgpu e a troca de materiais que o jogo usa (a mesma instância do módulo)
+    pbr: pbrLigado(), // a chave ?pbr=1 ligada nesta abertura
     gpu: webgpu ? { W: moduloWebgpu(), preparar: prepararCenaWebgpu } : null }
   if (import.meta.env.DEV) import('./debug/gravador.js').then((g) => g.instalar(window.maresia))
   if (import.meta.env.DEV) import('./debug/medidor.js').then((g) => g.instalar(window.maresia))

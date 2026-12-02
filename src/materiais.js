@@ -238,7 +238,7 @@ export function texturaPintada(nome) {
 // alt: textura para a parte da geometria marcada com o atributo aTexAlt = 1 (ex.: a vela, no material da
 // jangada inteira); tamAlt: metros por repetição dela
 export function texturizar(mat, { topo, lado = topo, tam = 2, contraste = 1, massa = 0.5, alt = null, tamAlt = tam }) {
-  mat.userData.texPintada = { topo: texturaPintada(topo), lado: texturaPintada(lado), tam, contraste, massa, alt: alt ? texturaPintada(alt) : null, tamAlt }
+  mat.userData.texPintada = { topo: texturaPintada(topo), lado: texturaPintada(lado), tam, contraste, massa, alt: alt ? texturaPintada(alt) : null, tamAlt, nomes: { topo, lado, alt } } // nomes: a chave ?pbr=1 troca pela textura realista do mesmo nome (render/pbr.js)
   const chave = mat.customProgramCacheKey?.() || ''
   mat.customProgramCacheKey = () => `${chave}|tex:${topo}:${lado}:${alt}`
   mat.needsUpdate = true
