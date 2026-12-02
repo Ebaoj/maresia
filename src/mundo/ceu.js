@@ -2,6 +2,7 @@
 // Cada hora do dia tem uma paleta; entre elas, as cores se misturam.
 
 import * as THREE from 'three'
+import { pbrLigado } from '../render/pbr.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { globais } from '../globais.js'
 import { gradienteToon, pintar } from '../materiais.js'
@@ -219,6 +220,8 @@ export function criarCeu(cena, cfg = null) {
     hemi.color.lerp(corDouradaSombra.set(cfg.estilo.arcDouradaSombra || '#36508a'), dourada * 0.45)
     // 3b: a luz que sobe do chão era areia (marrom) e sujava a sombra; no visual Arcane ela puxa para a luz de céu
     if (cfg.estilo.visual === 'arcane') hemi.groundColor.lerp(hemi.color, cfg.estilo.arcSombraFria ?? 0)
+    // chave ?pbr=1 (render/pbr.js): luz física sem o pintor de luz; o céu mais forte para a sombra não virar breu
+    if (pbrLigado()) hemi.intensity *= cfg.estilo.pbrCeu ?? 1
     const lum = (c) => 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
     globais.uLuzRef.value = Math.max(0.2, sol.intensity * lum(sol.color) + hemi.intensity * lum(hemi.color))
 
