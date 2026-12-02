@@ -186,6 +186,7 @@ export function criarCeu(cena, cfg = null) {
     sol.color.copy(p.luz).lerp(corDourada.set(cfg.estilo.arcDouradaLuz || '#ff9d55'), dourada * 0.3)
     sol.intensity = p.int * pertoHorizonte * (1 + 0.12 * dourada)
     globais.uSolCor.value.copy(sol.color)
+    globais.uSolInt.value = sol.intensity
     // Sombra estável: o centro da área de sombra anda em passos do tamanho de um pixel
     // do mapa de sombra, medidos no plano da luz. Assim a borda das sombras não "ferve"
     // quando o jogador anda.

@@ -7,6 +7,7 @@ export const globais = {
   uTempo: { value: 0 },
   uSolDir: { value: new THREE.Vector3(0, 1, 0) },
   uSolCor: { value: new THREE.Color(1, 1, 1) },
+  uSolInt: { value: 1 }, // a intensidade do sol (ceu.js); a translucidez das folhas no PBR usa (render/pbr-tsl.js)
   uAmbiente: { value: new THREE.Color(0.5, 0.5, 0.6) },
   uNevoaCor: { value: new THREE.Color(1, 0.8, 0.6) },
   uNevoaPerto: { value: 120 },

@@ -267,6 +267,7 @@ export function pecasDoCoqueiro(cfg) {
     Object.defineProperty(matCopa.userData, 'alphaMapSombra', { value: mascaraSombraCopa(), enumerable: false, configurable: true, writable: true })
   }
   texturizar(matCopa, { topo: 'folha', lado: 'folha', tam: 1.2, contraste: 0.9, massa: 0.3 }) // folhagem pintada (visual Arcane)
+  matCopa.userData.pbr = { aspereza: 0.7, translucidez: 0.6 } // PBR (etapa 2): a folha do coqueiro deixa o sol passar
   return { geoTronco, geoCopa, matTronco, matCopa }
 }
 

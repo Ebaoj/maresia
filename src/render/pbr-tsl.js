@@ -6,12 +6,17 @@
 // - luz: a física do three (MeshStandardNodeMaterial), sem faixas, sem pincelada, sem tom; os lampiões a gás entram
 //   como luz própria (a mesma poça do pintado)
 // - segunda saída (gLuz): um valor fixo, só para o MRT da cena continuar igual (o pós do PBR não lê)
+// Etapa 2 (docs/specs/2026-12-02-pbr-etapa2.md), ganchos que só o PBR lê (o pintado não muda):
+// - userData.tsl.corPbr: a cor do material no PBR, no lugar do tsl.cor (grama sem faixas, árvore sem o halo pintado)
+// - userData.tsl.superficiePbr(ctx, { aspereza }): devolve { aspereza } (o vidro das fachadas, a areia molhada)
+// - userData.pbr.translucidez (e translucidezAlt: só onde aTexAlt = 1): a luz do sol que atravessa a folha, somada
+//   como luz própria quando o sol está atrás dela (sem olhar a sombra)
 
 import { globais } from '../globais.js'
 import { ref, modulo } from './gpu/comum.js'
 import { tslFica } from './dissolver.js'
 import { materialArcane, copiarPropriedades, posicaoPintada } from './arcane-tsl.js'
-import { conjuntoPbr, pbrLigado, passosPbr } from './pbr.js'
+import { conjuntoPbr, pbrLigado, passosPbr, uPbrTom } from './pbr.js'
 
 export { passosPbr }
 
@@ -22,13 +27,16 @@ export function sincronizarPbr(cfg) {
   uPbr.texForca.value = e.pbrTexForca ?? 1
   uPbr.texMatiz.value = e.pbrTexMatiz ?? 0
   uPbr.relevo.value = e.pbrRelevo ?? 1
+  uPbrTom.exposicao.value = e.pbrExposicao ?? 1
+  // o céu do PBR passa pelo inverso do ACES (ceu-pintado.js): com outro tom ele vai como está
+  uPbrTom.ceuInverso.value = (e.pbrTom ?? 'agx') === 'aces' ? 1 : 0
 }
 
 let Classe = null
 
 function criarClasse(W) {
   const { vec3, vec4, float, mix, max, dot, abs, pow, normalize, texture, positionWorld, diffuseColor, varyingProperty, mrt,
-    attribute, step, min, smoothstep, cameraViewMatrix, faceDirection, materialRoughness } = W
+    attribute, step, min, smoothstep, cameraViewMatrix, faceDirection, materialRoughness, cameraPosition } = W
   const LUM = vec3(0.299, 0.587, 0.114)
 
   const paraLinear = (c) => mix(c.div(12.92), pow(c.add(0.055).div(1.055), vec3(2.4)), step(vec3(0.04045), c))
@@ -69,6 +77,8 @@ function criarClasse(W) {
       this.isMaterialPbr = true
       this.original = original
       this.pbrTex = null
+      this.translucidez = 0
+      this.translucidezAlt = false
       this.nMundo = varyingProperty('vec3', 'vNMundo')
       this.mrtNode = mrt({ gLuz: vec4(1.0, 0.0, 0.0, 1.0) })
     }
@@ -78,6 +88,7 @@ function criarClasse(W) {
       super.copy(fonte)
       if (fonte.original) this.original = fonte.original
       if (fonte.pbrTex !== undefined) this.pbrTex = fonte.pbrTex
+      if (fonte.translucidez !== undefined) { this.translucidez = fonte.translucidez; this.translucidezAlt = fonte.translucidezAlt }
       return this
     }
 
@@ -89,8 +100,10 @@ function criarClasse(W) {
       const dis = this.original.userData.dissolver
       if (dis) tslFica(W, ref, dis, this.ancora || positionWorld, positionWorld).not().discard()
       const extra = this.original.userData.tsl
+      const ctx = { W, builder, material: this.original }
       let rgb = diffuseColor.rgb
-      if (extra?.cor) rgb = extra.cor({ W, builder, material: this.original }, rgb)
+      const cor = extra?.corPbr || extra?.cor
+      if (cor) rgb = cor(ctx, rgb)
       const tp = this.pbrTex
       if (tp) {
         const n = normalize(this.nMundo)
@@ -112,7 +125,25 @@ function criarClasse(W) {
           this.normalNode = normalize(cameraViewMatrix.mul(vec4(nW, 0.0)).xyz)
         }
       }
+      if (extra?.superficiePbr) {
+        const sp = extra.superficiePbr(ctx, { aspereza: this.roughnessNode || materialRoughness })
+        if (sp?.aspereza) this.roughnessNode = sp.aspereza
+      }
       diffuseColor.assign(vec4(rgb, diffuseColor.a))
+    }
+
+    // a luz do sol que atravessa a folha: forte olhando para o sol através dela, um pouco no verso virado para ele
+    translucida() {
+      const s = normalize(ref(globais.uSolDir))
+      const v = normalize(cameraPosition.sub(positionWorld))
+      const n0 = normalize(this.nMundo)
+      const n = this.side === 2 ? n0.mul(faceDirection) : n0
+      const atras = pow(max(dot(v.negate(), s), 0.0), 4.0)
+      const verso = max(dot(n, s).negate(), 0.0)
+      const dia = smoothstep(0.0, 0.15, s.y).mul(float(1.0).sub(ref(globais.uNoite)))
+      let k = atras.mul(0.7).add(verso.mul(0.3)).mul(dia).mul(this.translucidez)
+      if (this.translucidezAlt) k = k.mul(step(0.5, attribute('aTexAlt', 'float')))
+      return diffuseColor.rgb.mul(ref(globais.uSolCor)).mul(ref(globais.uSolInt)).mul(vec3(1.0, 1.0, 0.7)).mul(k).mul(1 / Math.PI)
     }
 
     setup(builder) {
@@ -131,7 +162,7 @@ function criarClasse(W) {
       const uNoite = ref(globais.uNoite)
       const lampiao = diffuseColor.rgb.mul(ref(globais.uCorLamp)).mul(min(lamp.r, 0.8)).mul(faixaL).mul(uNoite).mul(1.5 / Math.PI)
         .mul(dentro).mul(step(0.01, uNoite))
-      this.emissiveNode = emissivo.add(lampiao)
+      this.emissiveNode = this.translucidez > 0 ? emissivo.add(lampiao).add(this.translucida()) : emissivo.add(lampiao)
       return super.setup(builder)
     }
   }
@@ -146,6 +177,8 @@ export function materialPbr(m) {
   const pbr = m.userData.pbr || {}
   nm.roughness = pbr.aspereza ?? 0.85
   nm.metalness = pbr.metalness ?? 0
+  nm.translucidez = pbr.translucidez ?? 0
+  nm.translucidezAlt = !!pbr.translucidezAlt
   const nomes = m.userData.texPintada?.nomes
   if (nomes) {
     const topo = conjuntoPbr(nomes.topo)

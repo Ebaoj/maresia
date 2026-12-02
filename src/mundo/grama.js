@@ -149,6 +149,12 @@ function gramaTsl(u) {
     },
     // as duas faces da folha usam a mesma normal (senão o verso fica escuro)
     normal({ W }) { return W.normalView },
+    // no PBR: a mesma cor sem as 3 faixas chapadas (degradê contínuo da base à ponta), nas cores do PBR
+    corPbr({ W }) {
+      const { mix, smoothstep } = W
+      const v = vars(W)
+      return mix(mix(ref(u.uBase1Pbr), ref(u.uBase2Pbr), v.tom), mix(ref(u.uPonta1Pbr), ref(u.uPonta2Pbr), v.tom), smoothstep(0.0, 1.0, v.alt))
+    },
     cor({ W }) {
       const { mix, floor } = W
       const v = vars(W)
@@ -204,6 +210,9 @@ export function criarGrama(cena, mapaAltura, cfg, toque) {
     uPonta1: { value: new THREE.Color('#9c9f62') },
     uPonta2: { value: new THREE.Color('#bdb27a') },
   }
+  // as do PBR (só o MaterialPbr lê): menos saturadas
+  coresGramaPbr([u.uBase1.value, u.uBase2.value, u.uPonta1.value, u.uPonta2.value])
+    .forEach((c, i) => { u[['uBase1Pbr', 'uBase2Pbr', 'uPonta1Pbr', 'uPonta2Pbr'][i]] = { value: c } })
 
   const material = new THREE.MeshToonMaterial({
     color: 0xffffff,
@@ -233,6 +242,8 @@ export function criarGrama(cena, mapaAltura, cfg, toque) {
   }
   pintar(material, 'grama-pintada')
   material.userData.uniformes = u
+  // no PBR: fosca e translúcida (o sol atrás acende a ponta da folha); render/pbr-tsl.js
+  material.userData.pbr = { aspereza: 0.9, translucidez: 0.5 }
   material.userData.tsl = gramaTsl(u)
 
   const folha = geometriaFolha()
@@ -377,5 +388,9 @@ export function criarGrama(cena, mapaAltura, cfg, toque) {
   }
 }
 
-// esqueleto (etapa 2 do PBR): as cores da grama no PBR
-export function coresGramaPbr(cores) { return cores.map((c) => c.clone()) }
+// As cores da grama no PBR (docs/specs/2026-12-02-pbr-etapa2.md): as do pintado com 60% da saturação e um pouco mais
+// escuras. Com luz física e o tom ACES o verde de restinga do pintado saía gritando ao lado do chão realista
+export function coresGramaPbr(cores) {
+  const hsl = {}
+  return cores.map((c) => { c.getHSL(hsl); return new THREE.Color().setHSL(hsl.h, hsl.s * 0.6, hsl.l * 0.95) })
+}
