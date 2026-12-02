@@ -393,3 +393,7 @@ export function criarAreia(cena, renderer, mapaAltura, cfg) {
     },
   }
 }
+
+// esqueleto (etapa 2 do PBR)
+export function areiaTsl(uM) { return malhaTsl(uM) }
+export function coresAreiaPbr(cores) { return cores.map((c) => c.clone()) }

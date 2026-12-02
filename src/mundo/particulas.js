@@ -64,7 +64,7 @@ function tetoPontoWebgl() {
   } catch { return 511 }
 }
 
-function particulasTsl(W, uEscalaPx) {
+export function particulasTsl(W, uEscalaPx) {
   const { Fn, vec2, vec3, vec4, float, max, min, clamp, mix, length, atan2, smoothstep, attribute, positionGeometry,
     modelViewMatrix, cameraProjectionMatrix, screenSize, varying, Discard } = W
   const { ruido } = funcoes()

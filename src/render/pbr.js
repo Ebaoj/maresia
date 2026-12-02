@@ -92,3 +92,14 @@ export function passosPbr(e, b) {
   p.push('tom')
   return p
 }
+
+// O ACES do three (ACESFilmicToneMapping: exposição / 0,6, ajuste RRT+ODT) num canal cinza, em JS: as matrizes de
+// entrada e saída têm linhas que somam 1, então no cinza elas não mudam nada. tomAcesInverso(y, e) dá a cor linear
+// que sai como y depois do tom (o céu do PBR, ceu-pintado.js, sai na tela com a cor da paleta)
+export function tomAces(x, exposicao = 1) {
+  const v = (x * exposicao) / 0.6
+  const a = v * (v + 0.0245786) - 0.000090537
+  const b = v * (0.983729 * v + 0.432951) + 0.238081
+  return Math.min(1, Math.max(0, a / b))
+}
+export function tomAcesInverso(y) { return y } // esqueleto (etapa 2): ainda sem a conta

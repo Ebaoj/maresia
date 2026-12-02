@@ -232,6 +232,7 @@ export function criarGrama(cena, mapaAltura, cfg, toque) {
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
   }
   pintar(material, 'grama-pintada')
+  material.userData.uniformes = u
   material.userData.tsl = gramaTsl(u)
 
   const folha = geometriaFolha()
@@ -375,3 +376,6 @@ export function criarGrama(cena, mapaAltura, cfg, toque) {
     },
   }
 }
+
+// esqueleto (etapa 2 do PBR): as cores da grama no PBR
+export function coresGramaPbr(cores) { return cores.map((c) => c.clone()) }
