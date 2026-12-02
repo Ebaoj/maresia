@@ -2,7 +2,7 @@
 // Passos fixos com o laço pausado (como scripts/bench-caminho.mjs): os dois vídeos mostram exatamente os mesmos quadros.
 // uso (numa máquina com GPU, Chrome em /usr/bin/google-chrome, ffmpeg no PATH):
 //   node scripts/gravar-lado-a-lado.mjs <url> <pastaSaida> "<rótulo>=<query>" "<rótulo>=<query>" ...
-//   ex.: node scripts/gravar-lado-a-lado.mjs http://localhost:5198/ /tmp/video "Pintado=" "PBR=pbr=1"
+//   ex.: node scripts/gravar-lado-a-lado.mjs http://localhost:5198/ /tmp/video "Pintado=pbr=0" "PBR=pbr=1" (PBR é o padrão desde 02/12)
 import { chromium } from 'playwright-core'
 import { mkdirSync, existsSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -23,7 +23,7 @@ const SEG = [
 // (VulkanFromANGLE, --disable-gpu-vsync ou --disable-frame-rate-limit: o jogo não abria na L4 em 5 min; sem eles abre em ~30 s)
 const GPU = ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=vulkan', '--ignore-gpu-blocklist']
 
-const lista = (modos.length ? modos : ['Pintado=', 'PBR=pbr=1']).map((s) => { const i = s.indexOf('='); return [s.slice(0, i), s.slice(i + 1)] })
+const lista = (modos.length ? modos : ['Pintado=pbr=0', 'PBR=pbr=1']).map((s) => { const i = s.indexOf('='); return [s.slice(0, i), s.slice(i + 1)] })
 mkdirSync(saida, { recursive: true })
 const videos = []
 for (const [rotulo, query] of lista) {

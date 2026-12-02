@@ -120,7 +120,7 @@ async function iniciar() {
   ;({ renderer, webgpu } = await criarRenderizador(cfg, canvas))
   // chave de teste ?pbr=1 (render/pbr.js): visual realista, só no WebGPU e só nesta abertura (no WebGL é ignorada)
   ligarPbr(webgpu && lerChavePbr())
-  if (lerChavePbr() && !webgpu) console.warn('?pbr=1 só vale no WebGPU: o jogo abre pintado')
+  if (lerChavePbr() && !webgpu) console.warn('o PBR só vale no WebGPU: no WebGL o jogo abre pintado')
   const texturasPbr = pbrLigado() ? precarregarPbr() : null // as 9 realistas, prontas antes do primeiro quadro
   ligarMotorPlaca(webgpu && cfg.desempenho.motorPlaca) // antes de criar o mundo: instanciarEmBlocos consulta
 

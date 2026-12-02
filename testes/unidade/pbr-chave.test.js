@@ -37,13 +37,13 @@ function texturizado(cor, { topo, lado = topo, alt = null }) {
 }
 
 describe('chave ?pbr=1', () => {
-  it('liga só com pbr=1 (ou pbr sem valor)', () => {
+  it('liga com pbr=1 (ou pbr sem valor); sem parâmetro também, desde 02/12 (pbr-padrao.test.js)', () => {
     expect(lerChavePbr('?pbr=1')).toBe(true)
     expect(lerChavePbr('?qualidade=alto&pbr=1&netoTripo=pbr')).toBe(true)
     expect(lerChavePbr('?pbr')).toBe(true)
-    expect(lerChavePbr('')).toBe(false)
+    expect(lerChavePbr('')).toBe(true)
     expect(lerChavePbr('?pbr=0')).toBe(false)
-    expect(lerChavePbr('?netoTripo=pbr')).toBe(false)
+    expect(lerChavePbr('?netoTripo=pbr')).toBe(true)
   })
 })
 

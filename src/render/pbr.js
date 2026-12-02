@@ -1,4 +1,4 @@
-// Chave de teste ?pbr=1 (02/12/2026, docs/specs/2026-12-02-pbr-chave.md): no WebGPU, o visual pintado (toon "Arcane" e
+// Visual PBR, padrão desde 02/12/2026 (?pbr=0 volta ao pintado; era a chave de teste ?pbr=1, docs/specs/2026-12-02-pbr-chave.md): no WebGPU, o visual pintado (toon "Arcane" e
 // filtro de quadrinho) dá lugar a um visual realista: luz física do three, texturas realistas CC0 no lugar das
 // pintadas (public/texturas-pbr/, FONTES.md), tone mapping e luz de ambiente feita do céu. Vale só nesta abertura:
 // não muda o painel salvo nem o padrão. No WebGL a chave é ignorada.
@@ -7,11 +7,12 @@
 import * as THREE from 'three'
 import { geracaoTexturas } from '../globais.js'
 
+// Desde 02/12/2026 o PBR é o padrão (decisão do Joabe); ?pbr=0 (ou nao) abre o pintado, para comparar
 export function lerChavePbr(busca = globalThis.location?.search || '') {
   const p = new URLSearchParams(busca || '')
-  if (!p.has('pbr')) return false
+  if (!p.has('pbr')) return true
   const v = p.get('pbr')
-  return v === '' || v === '1' || v === 'sim'
+  return !(v === '0' || v === 'nao' || v === 'não')
 }
 
 let ligado = null
