@@ -206,20 +206,29 @@ function malhaTsl(uM) {
       R = R || tslRelevo(W, { solo: vec4(1.0, 0.0, 0.0, 0.0), molhada: W.float(1.0).sub(W.smoothstep(0.08, 0.35, v.altura)), nMundo: nF })
       return R.normal
     },
-    cor({ W }, rgb) {
-      const { mix, smoothstep, Discard } = W
+    cor({ W }) { return corAreia(W, uM.uSeca, uM.uMolhada, uM.uFundo) },
+    // PBR (docs/specs/2026-12-02-pbr-etapa2.md): a mesma conta com albedo de areia (coresAreiaPbr)
+    corPbr({ W }) { return corAreia(W, uM.uSecaPbr, uM.uMolhadaPbr, uM.uFundoPbr) },
+    // PBR: a areia molhada (perto da água) é lisa e brilha; a seca, fosca
+    superficiePbr({ W }, { aspereza }) {
       const v = vars(W)
-      // só onde é praia; fora dela o chão de sempre aparece
-      Discard(v.praia.lessThan(0.3))
-      const base = mix(ref(uM.uMolhada), ref(uM.uSeca), smoothstep(0.0, 0.22, v.altura))
-      // dentro da pegada a areia está compactada e um pouco mais escura
-      const rgbA = mix(base, ref(uM.uFundo), smoothstep(0.004, 0.04, v.fundo).mul(0.55))
-      // a linha da maré alta
-      const rlN = ruidoRelevo(W)
-      const linha = W.float(1.0).sub(smoothstep(0.0, 0.025, W.abs(v.altura.sub(MARE).sub(rlN(W.positionWorld.xz.mul(0.4)).sub(0.5).mul(0.06)))))
-      const rgbL = rgbA.mul(W.float(1.0).sub(linha.mul(0.18)))
-      return R ? rgbL.mul(R.corFator) : rgbL
+      return { aspereza: W.mix(W.float(0.35), W.max(aspereza, 0.9), W.smoothstep(0.0, 0.22, v.altura)) }
     },
+  }
+  // a cor da areia (a mesma conta no pintado e no PBR, cada um com as suas cores)
+  function corAreia(W, seca, molhada, fundo) {
+    const { mix, smoothstep, Discard } = W
+    const v = vars(W)
+    // só onde é praia; fora dela o chão de sempre aparece
+    Discard(v.praia.lessThan(0.3))
+    const base = mix(ref(molhada), ref(seca), smoothstep(0.0, 0.22, v.altura))
+    // dentro da pegada a areia está compactada e um pouco mais escura
+    const rgbA = mix(base, ref(fundo), smoothstep(0.004, 0.04, v.fundo).mul(0.55))
+    // a linha da maré alta
+    const rlN = ruidoRelevo(W)
+    const linha = W.float(1.0).sub(smoothstep(0.0, 0.025, W.abs(v.altura.sub(MARE).sub(rlN(W.positionWorld.xz.mul(0.4)).sub(0.5).mul(0.06)))))
+    const rgbL = rgbA.mul(W.float(1.0).sub(linha.mul(0.18)))
+    return R ? rgbL.mul(R.corFator) : rgbL
   }
 }
 
@@ -245,6 +254,8 @@ export function criarAreia(cena, renderer, mapaAltura, cfg) {
     tAfundaF: { value: rts[0].texture }, uCentroF: { value: new THREE.Vector2() }, uAreaF: { value: AREA_AREIA },
     uSeca: { value: new THREE.Color('#f6d9a0') }, uMolhada: { value: new THREE.Color('#d6ab72') }, uFundo: { value: new THREE.Color('#b8874f') },
   }
+  // as do PBR (só o MaterialPbr lê)
+  coresAreiaPbr([uM.uSeca.value, uM.uMolhada.value, uM.uFundo.value]).forEach((c, i) => { uM[['uSecaPbr', 'uMolhadaPbr', 'uFundoPbr'][i]] = { value: c } })
   const geo = new THREE.PlaneGeometry(AREA_AREIA, AREA_AREIA, SEG, SEG).rotateX(-Math.PI / 2)
   const mat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: gradienteToon() })
   mat.onBeforeCompile = (sh) => {
@@ -394,6 +405,13 @@ export function criarAreia(cena, renderer, mapaAltura, cfg) {
   }
 }
 
-// esqueleto (etapa 2 do PBR)
+// A TSL da areia fina (o teste do PBR lê os ganchos)
 export function areiaTsl(uM) { return malhaTsl(uM) }
-export function coresAreiaPbr(cores) { return cores.map((c) => c.clone()) }
+// Albedo de areia para o PBR: as cores pintadas eram cor de tela (a seca com luminância 0,72; areia de praia seca
+// reflete uns 0,4): 60% da luz e 20% menos saturadas
+export function coresAreiaPbr(cores) {
+  return cores.map((c) => {
+    const l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+    return new THREE.Color(c.r, c.g, c.b).lerp(new THREE.Color(l, l, l), 0.2).multiplyScalar(0.6)
+  })
+}

@@ -521,6 +521,7 @@ function predioTsl(u) {
     local: W.varyingProperty('vec3', 'vLocal'), normLocal: W.varyingProperty('vec3', 'vNormLocal'),
     escala: W.varyingProperty('vec3', 'vEscala'), inst: W.varyingProperty('float', 'vInst'),
     janela: W.property('float', 'janelaLuz'),
+    vidro: W.property('float', 'vidroPbr'), // 1 onde a janela é vidro (só o PBR lê: superficiePbr)
   })
   return {
     nome: 'predio',
@@ -559,6 +560,7 @@ function predioTsl(u) {
       return Fn(() => {
         const rgb = vec3(rgb0).toVar()
         v.janela.assign(0.0)
+        v.vidro.assign(0.0)
         const nl = v.normLocal, vl = v.local, esc = v.escala, vInst = v.inst
         If(nl.y.greaterThan(0.5), () => {
           rgb.assign(U.uTelhado)
@@ -592,6 +594,7 @@ function predioTsl(u) {
           const cortina = sorteio2.greaterThan(0.75).and(f.y.greaterThan(mix(my, topo, 0.55)))
           const vidro = cortina.select(mix(U.uVidro, vec3(0.9, 0.55, 0.35), 0.6), U.uVidro)
           rgb.assign(mix(rgb, vidro, j))
+          v.vidro.assign(j)
           v.janela.assign(j.mul(step(float(1.0).sub(U.uChance), sorteio)))
           If(j.greaterThan(0.5).and(U.uMadeira.greaterThan(0.5)), () => {
             // 1932: folhas de madeira pintadas; fechadas, entreabertas ou abertas para a penumbra
@@ -610,6 +613,7 @@ function predioTsl(u) {
             const penumbra = U.uVidro.mul(mix(0.8, 1.15, yf))
             rgb.assign(mix(folha, penumbra, vao))
             v.janela.mulAssign(mix(0.15, 1.0, vao))
+            v.vidro.assign(0.0) // folha de madeira (e o vão aberto para a penumbra): sem vidro
           }).ElseIf(j.greaterThan(0.5).and(sorteio2.lessThan(U.uVenezianas)), () => {
             // veneziana de madeira, às vezes entreaberta
             const cv = mix(U.uVen1, U.uVen2, step(0.5, fract(vInst.mul(0.618))))
@@ -617,6 +621,7 @@ function predioTsl(u) {
             const fresta = fract(sorteio2.mul(7.0)).mul(0.14).add(0.04)
             rgb.assign(abs(f.x.sub(0.5)).lessThan(fresta).select(U.uVidro, cv.mul(mix(0.78, 1.0, ripa))))
             v.janela.mulAssign(0.35)
+            v.vidro.assign(0.0)
           })
           // térreo de loja: portas largas, interior escuro, verga clara
           If(U.uLoja.greaterThan(0.0).and(vv.lessThan(U.uLoja)), () => {
@@ -637,6 +642,7 @@ function predioTsl(u) {
               vaoLoja.assign(mix(porta, U.uInterior.mul(mix(1.5, 1.0, smoothstep(0.0, U.uLoja.sub(0.9), vv))), step(abs(xl.sub(0.5)), abertaL)))
             })
             rgb.assign(mix(rgb, vaoLoja, abertura))
+            v.vidro.mulAssign(float(1.0).sub(abertura))
             rgb.assign(mix(rgb, U.uMoldura, verga))
             v.janela.assign(max(v.janela, abertura.mul(step(0.35, hashJanela(vec3(floor(gx), vInst, lado.add(9.0)))))))
           })
@@ -675,6 +681,11 @@ function predioTsl(u) {
     },
     emissivo({ W }, emissivo) {
       return emissivo.add(ref(u.uLuz).mul(vars(W).janela).mul(ref(u.uNoite)).mul(1.6))
+    },
+    // PBR (docs/specs/2026-12-02-pbr-etapa2.md): o vidro desenhado é liso e reflete o céu do ambiente (o fresnel é o
+    // do three); o resto fica com a aspereza do reboco (textura realista de cal)
+    superficiePbr({ W }, { aspereza }) {
+      return { aspereza: W.mix(aspereza, W.float(0.06), vars(W).vidro) }
     },
   }
 }
