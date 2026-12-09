@@ -152,7 +152,9 @@ export function nevoaPbr(nevoa, horizonte, exposicao = 1) {
 // a mesma conta do inverso em TSL (o céu do PBR); e o número que ela lê (sincronizarPbr, pbr-tsl.js)
 export const uPbrTom = { exposicao: { value: 0.8 }, ceuInverso: { value: 1 } }
 export function tslTomAcesInverso(W, cor, exposicao) {
-  const v = W.mat3(...ACES_SAIDA_INV).mul(cor)
+  // W.vec3(cor): a cor do céu vem de uniform de THREE.Color (tipo 'color' no TSL); com ela o clamp e o max saíam com
+  // número solto no WGSL e o shader do céu não montava (céu preto no Chrome, 09/12)
+  const v = W.mat3(...ACES_SAIDA_INV).mul(W.vec3(cor))
   const t = W.clamp(v, 0.0, 0.98)
   const A = W.float(1.0).sub(t.mul(0.983729)), B = W.float(0.0245786).sub(t.mul(0.432951)), C = t.mul(0.238081).add(0.000090537).negate()
   const u = B.negate().add(W.sqrt(B.mul(B).sub(A.mul(C).mul(4.0)))).div(A.mul(2.0))
