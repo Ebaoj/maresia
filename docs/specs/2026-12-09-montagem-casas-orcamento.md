@@ -89,4 +89,51 @@ Só eles: `npx vitest run testes/unidade/fila-montagem.test.js testes/unidade/qu
 Ver Evidências.
 
 ## Evidências
-(preenchido no fim)
+
+**Vermelho** (commit c2b400b, testes com esqueletos de `fila-montagem.js` e `casa1932.js`):
+```
+ Test Files  3 failed (3)
+      Tests  17 failed | 5 passed (22)
+```
+Os 17 falharam por asserção (ex.: `expected [] to deeply equal [ 'perto', 'meio', 'longe' ]`, `expected 5 to be +0`,
+`expected 0 to be greater than 0`), por `casas.prefetch is not a function` ou pelo esqueleto `não implementado`.
+Os 5 que já passavam: R2 e R3 (o caminho de antes) e os que só olham o esqueleto.
+
+**Verde** (commit 6654ec3), suíte inteira sozinha:
+```
+npx vitest run --hookTimeout=60000 --testTimeout=60000
+ Test Files  115 passed | 1 skipped (116)
+      Tests  663 passed | 4 skipped (667)
+   Duration  354.03s
+```
+663 = 641 de antes + 22 novos. (Uma rodada anterior, ao mesmo tempo que o build, deu 2 tempos esgotados em
+`urubu1932` e `roupa-encaixe`; sozinhos passaram, 7 de 7, e a rodada limpa acima passou inteira.)
+
+**Build:**
+```
+npx vite build --base=/maresia/ --outDir /tmp/claude-1001/montagem-dist
+✓ 304 modules transformed.
+assets/gerador-bloco.worker-rPsdLnFx.js    124.16 kB
+assets/index-QGPJTbFt.js                 9,343.86 kB │ gzip: 2,974.15 kB
+✓ built in 6m 23s
+```
+O worker saiu num pedaço próprio (IIFE, three sem DOM; `window` só atrás de `typeof window`).
+
+**Geometria:** `quarteirao-geometria.test.js` confere 24 casas (casario e morro) e dois blocos de 7 casas contra a
+pilha antiga (`mergeGeometries`, `computeBoundingSphere`, `translate`): zero números diferentes em posição, normal,
+cor e `aChao`, esfera igual. `montagem-casas.test.js` R2 e R5 conferem o mesmo entre fila, worker e orçamento 0.
+
+**Não verificado aqui (sem GPU):** fps, quadros acima de 100 ms, compilação dos shaders das casas no
+`preaquecerWebgpu` com as malhas de aquecimento, worker rodando no navegador. Fica para o roteiro do Mac acima.
+
+**Riscos e notas:**
+- A esfera de limites pronta é a mesma do caminho de antes (testada), então o corte de tela não muda.
+- O orçamento de subida (`montagemUploadMB`) vale na hora em que o bloco é publicado. Bloco do anel é publicado
+  escondido; a subida à placa de verdade acontece no primeiro quadro em que ele aparece. Se o Mac mostrar pico nessa
+  hora, a correção é publicar o anel só quando entra em perto (como em outubro) ou subir a geometria antes.
+- O E10 (02/12) piorou os quadros acima de 33 ms com uma antecipação parecida. Aqui a geração vai para o worker,
+  mas a antecipação tem chave (`montagemAnteciparM` 0) para o A/B.
+- O WebGL (cai nele sem WebGPU) não tem aquecimento: o shader das casas compila quando o primeiro bloco aparece,
+  alguns quadros depois de hoje.
+- Bloco montado nunca é desmontado (igual a hoje); a antecipação monta mais blocos mais cedo, então a memória sobe
+  mais cedo, não mais alto.
