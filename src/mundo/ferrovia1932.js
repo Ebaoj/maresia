@@ -27,6 +27,8 @@ import { toonVertice } from '../materiais.js'
 import { congelar } from './congelar.js'
 import { registrarEstatico } from '../render/sombra-estatica.js'
 import { instanciarEmBlocos, TAM_LOD } from './blocos.js'
+
+const TAM_JUNTA = 4 * TAM_LOD
 import { marcoSob } from './lotes-marcos.js'
 import { dentroDoCampo } from './mapa1932.js'
 
@@ -193,9 +195,12 @@ export function criarFerrovia(cena, alturaTerreno, ocupacao) {
     if (desenhou) conta.linhas++
   }
   const mat = toonVertice()
+  // blocos de 384 m (01/12/2026, maresia-busca, E6): com 96 m eram 111 objetos, 83 no passe principal da praça, a
+  // ~9 us de processador cada; a linha não tem LOD, então bloco maior só tira objetos (medido -0,9 ms no quadro com
+  // carga, AWS g4dn). A GPU desenha um pouco mais fora da tela, sem custo que apareça.
   const grupos = new Map()
   for (const p of pecas) {
-    const k = `${Math.floor(p.x / TAM_LOD)},${Math.floor(p.z / TAM_LOD)}`
+    const k = `${Math.floor(p.x / TAM_JUNTA)},${Math.floor(p.z / TAM_JUNTA)}`
     if (!grupos.has(k)) grupos.set(k, [])
     grupos.get(k).push(p.geo)
   }

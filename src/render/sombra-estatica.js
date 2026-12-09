@@ -38,5 +38,16 @@ export function assinaturaEstaticos() {
   return h
 }
 
+// E4 (01/12/2026): a sombra do sol e a de perto pediam a assinatura no mesmo quadro (6.348 parados, cada um subindo
+// pelos pais: ~0,15 ms por chamada no perfil). Com o quadro marcado pelo jogo (main.js), a 2ª chamada reaproveita.
+// Sem marcação (testes, outras páginas), calcula sempre, como antes.
+let quadro = 0, memoQuadro = -1, memo = 0
+export function novoQuadroEstaticos() { quadro++ }
+export function assinaturaEstaticosDoQuadro() {
+  if (quadro === 0) return assinaturaEstaticos()
+  if (memoQuadro !== quadro) { memo = assinaturaEstaticos(); memoQuadro = quadro }
+  return memo
+}
+
 // só para os testes
 export function limparEstaticos() { estaticos.clear() }

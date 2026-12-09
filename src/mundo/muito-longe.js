@@ -72,6 +72,23 @@ function copiarJeito(de, para, nome) {
   if (!para.isInstancedMesh) para.geometry.computeBoundingSphere()
 }
 
+// malha de longe que só desenha com cópias à vista: com count 0 ela sai do percurso do three (visible responde falso).
+// Medido no Mac em 01/12: 395 malhas vazias custavam 1,6 a 3,3 ms por quadro sem desenhar nada; as 426 cheias, com
+// 6 milhões de triângulos, menos de 1 ms. Quem liga e desliga continua gravando visible como antes.
+function soComCopias(m) {
+  let v = m.visible
+  Object.defineProperty(m, 'visible', { configurable: true, get() { return v && this.count > 0 }, set(x) { v = x } })
+  return m
+}
+
+// sobe para a placa só as cópias em uso (o começo do atributo); nada em uso: não sobe nada
+const subir = (m, cont, comCor) => {
+  m.count = cont
+  if (!cont) return
+  m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, cont * 16); m.instanceMatrix.needsUpdate = true
+  if (comCor) { m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(0, cont * 3); m.instanceColor.needsUpdate = true }
+}
+
 export class MuitoLonge {
   // folga: quanto além do limite do sistema a unidade mais perto precisa estar para a célula se fechar (abre na metade)
   constructor(cena, { nome = 'muito-longe', folga = 40, tam = null } = {}) {
@@ -168,10 +185,36 @@ export class MuitoLonge {
     const p = camera.position
     const anda = !this.camCopias || this.camCopias.distanceToSquared(p) > PASSO_LOD * PASSO_LOD || this.fovCopias !== camera.fov || this.corteCopias !== CFG?.desempenho?.cortePx
     if (anda) { (this.camCopias ||= p.clone()).copy(p); this.fovCopias = camera.fov; this.corteCopias = CFG?.desempenho?.cortePx }
+    // Em fatias (02/12/2026, maresia-busca): a redistribuição de todas as células juntas num quadro só dava picos de 6 a
+    // 14,6 ms andando (AWS g4dn). Com a câmera andando, as famílias entram numa fila repartida em FATIAS_COPIAS quadros
+    // (pelo número de cópias); a célula que acabou de fechar (f.mudou) continua no mesmo quadro.
+    if (CFG?.desempenho?.copiasEmFatias === false) {
+      for (const c of this.lista) {
+        if (!c.junta) continue
+        for (const f of c.familias) if (anda || f.mudou) { f.mudou = false; distribuir(f, p, camera.fov) }
+      }
+      return
+    }
+    if (anda) {
+      const fila = (this.filaCopias = [])
+      let total = 0
+      for (const c of this.lista) if (c.junta) for (const f of c.familias) { fila.push([c, f]); total += f.n }
+      this.cotaCopias = Math.max(1, Math.ceil(total / FATIAS_COPIAS))
+    }
     for (const c of this.lista) {
       if (!c.junta) continue
-      for (const f of c.familias) if (anda || f.mudou) { f.mudou = false; distribuir(f, p, camera.fov) }
+      for (const f of c.familias) if (f.mudou) { f.mudou = false; distribuir(f, p, camera.fov) }
     }
+    const fila = this.filaCopias
+    if (!fila || !fila.length) return
+    let feito = 0, i = 0
+    while (i < fila.length && feito < this.cotaCopias) {
+      const [c, f] = fila[i++]
+      if (!c.junta) continue
+      distribuir(f, p, camera.fov)
+      feito += f.n
+    }
+    fila.splice(0, i)
   }
 
   stats() {
@@ -196,6 +239,7 @@ export const LOD_COPIAS = { ligado: true, px: 48, divisoes: 14, minTri: 64 }
 // mais de tamanho na tela do que a fez sair dele; sem isso, a cópia na divisa trocava a cada passo da câmera
 export const HISTERESE = 0.12
 const PASSO_LOD = 4
+const FATIAS_COPIAS = 6 // em quantos quadros a redistribuição de uma mudança de vista se reparte (02/12/2026)
 // a mancha das copas de longe (LongeMascarado): a peça menor que px (tela de referência de 900 px) vira a mancha
 export const LOD_MANCHA = { ligado: true, px: 28 }
 const _manchas = new Map()
@@ -291,7 +335,10 @@ function familiaPorCopia(j) {
     m.computeBoundingSphere() // com todas as cópias: cobre a célula
     m.count = 0
     m.visible = false
-    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+    soComCopias(m)
+    // uso estático de propósito (01/12): com DynamicDrawUsage o three r187 reenvia o atributo inteiro em todo
+    // desenho, e estas malhas são grandes (praia: 516 atributos, ~4,4 MB por quadro, 32 -> 22 ms no Mac).
+    // Elas só mudam quando aplicar() marca needsUpdate, e aí sobe só o trecho usado.
     ;(j.parent).add(congelar(m))
     return m
   }
@@ -429,10 +476,11 @@ export class LongeMascarado {
         if (j.instanceColor) { b.setColorAt(0, _c.setRGB(1, 1, 1)) }
         b.count = 0
         b.userData.contagemViva = true
-        f.mancha = b
+        f.mancha = soComCopias(b)
       }
       j.userData.semAssinatura = true // as cópias que vão para a mancha estão longe do mapa de sombra
       j.count = 0 // nada à vista até o sistema dizer quem está longe
+      soComCopias(j)
       j.userData.contagemViva = true // o count é o de verdade: o WebGPU não troca o resto por escala zero (renderizador.js)
       ;(f.lista[0].parent).add(congelar(j))
       if (j.castShadow) registrarEstatico(j)
@@ -472,14 +520,8 @@ export class LongeMascarado {
         if (c) c.set(f.cores.subarray(fx.inicio * 3, (fx.inicio + fx.n) * 3), k * 3)
         k += fx.n
       }
-      f.malha.count = k
-      f.malha.instanceMatrix.needsUpdate = true
-      if (c) f.malha.instanceColor.needsUpdate = true
-      if (f.mancha) {
-        f.mancha.count = km
-        f.mancha.instanceMatrix.needsUpdate = true
-        if (cm) f.mancha.instanceColor.needsUpdate = true
-      }
+      subir(f.malha, k, !!c)
+      if (f.mancha) subir(f.mancha, km, !!cm)
     }
     this.sujas.clear()
   }

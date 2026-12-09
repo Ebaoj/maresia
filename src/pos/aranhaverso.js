@@ -7,6 +7,7 @@
 //   5. tela: junta tudo com névoa em camadas, sombra fria, retícula, hachura,
 //      nanquim, cor descasada, papel, grão, linhas de velocidade e vinheta.
 
+import { precisaOclusao } from './oclusao-usada.js'
 import * as THREE from 'three'
 import { criarAleatorio } from '../utils.js'
 import { CAL } from '../paleta.js'
@@ -834,7 +835,7 @@ export class Aranhaverso {
     r.render(this.cena, cam)
 
     // 3. oclusão
-    if (e.oclusao > 0) {
+    if (precisaOclusao(e)) {
       this.uOclusao.uProj.value.copy(cam.projectionMatrix)
       this.uOclusao.uProjInv.value.copy(cam.projectionMatrixInverse)
       this.uOclusao.uCamMundo.value.copy(cam.matrixWorld)

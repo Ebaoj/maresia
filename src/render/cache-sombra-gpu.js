@@ -9,10 +9,11 @@
 // Limite conhecido: a sombra de folha que balança no vento é de "parado" e não balança até o próximo refazer.
 import { marcar } from '../debug/marcas.js'
 import { PoliticaCacheSombra } from './politica-sombra.js'
-import { BIT_ESTATICO, estaticosRegistrados, assinaturaEstaticos } from './sombra-estatica.js'
+import { BIT_ESTATICO, estaticosRegistrados, assinaturaEstaticos, assinaturaEstaticosDoQuadro } from './sombra-estatica.js'
 import { RecortePerto } from './sombra-perto-recorte.js'
 
 const INSTALADO = Symbol.for('maresia.cacheSombraGpu.instalado')
+const SEM_NADA = () => {}
 
 export class CacheSombraGpu {
   constructor(renderer, cena, camera, sol, cfg, W) {
@@ -54,7 +55,8 @@ export class CacheSombraGpu {
     const montarAlvo = SN.prototype.setupRenderTarget
     SN.prototype.setupRenderTarget = function (shadow, builder) {
       const alvo = montarAlvo.call(this, shadow, builder)
-      if (this.light && this.light.userData && this.light.userData.cacheSombraGpu) alvo.depthTexture.type = W.FloatType
+      // o mapa de perto também, quando guarda os parados (a cópia exige profundidade de 32 bits)
+      if (this.light && this.light.userData && (this.light.userData.cacheSombraGpu || this.light.userData.cacheSombraVizinho)) alvo.depthTexture.type = W.FloatType
       return alvo
     }
     const renderShadow = SN.prototype.renderShadow
@@ -64,7 +66,7 @@ export class CacheSombraGpu {
       if (c) return c.sombra(this, frame, renderShadow)
       // a luz do mapa de perto (sombra-perto.js) desenha tudo, parados inclusive
       const v = ud && ud.cacheSombraVizinho
-      if (v) return v.comParados(() => renderShadow.call(this, frame), this)
+      if (v) return v.sombraDePerto(this, frame, renderShadow)
       return renderShadow.call(this, frame)
     }
   }
@@ -79,13 +81,22 @@ export class CacheSombraGpu {
     const recorte = lista && no && no.shadow && this.cfg.mundo.sombraPertoRecorte !== false ? this.recorte : null
     let proxies = []
     const grandes = []
+    let ligados = lista // quem teve castShadow ligado aqui e é desligado no fim
     // as malhas juntas de muito longe (mundo/muito-longe.js) ficam fora: estão a mais de 90 m, e a esfera de uma célula
     // de 768 m sempre cruzaria a janela de perto (seriam desenhadas inteiras todo quadro sem pôr sombra nela)
     if (lista) {
-      for (const o of lista) {
-        if (o.userData.muitoLonge) continue
-        if (recorte && recorte.grande(o)) { if ((o.layers.mask & 1) && aparece(o)) grandes.push(o); continue }
-        o.castShadow = true
+      if (this.cfg.desempenho?.paradosClassificados === false) {
+        for (const o of lista) {
+          if (o.userData.muitoLonge) continue
+          if (recorte && recorte.grande(o)) { if ((o.layers.mask & 1) && aparece(o)) grandes.push(o); continue }
+          o.castShadow = true
+        }
+      } else {
+        const cl = classificarParados(lista, recorte)
+        const nn = cl.normais
+        for (let i = 0; i < nn.length; i++) nn[i].castShadow = true
+        ligados = nn
+        for (const o of cl.grandes) if ((o.layers.mask & 1) && aparece(o)) grandes.push(o)
       }
     }
     if (recorte) {
@@ -94,9 +105,62 @@ export class CacheSombraGpu {
       for (const p of proxies) p.visible = true
     }
     try { return f() } finally {
-      if (lista) for (const o of lista) o.castShadow = false
+      if (ligados) for (const o of ligados) o.castShadow = false
       for (const p of proxies) p.visible = false
     }
+  }
+
+  // Mapa de perto (01/12/2026): sem cfg.mundo.sombraPertoCache, desenha tudo todo quadro (como era). Com ele, duas
+  // camadas: os parados num alvo guardado, refeito só quando sombra-perto.js pede (refazerParados), e todo quadro a
+  // cópia desse alvo para o mapa vivo mais quem se mexe por cima, sem limpar.
+  sombraDePerto(no, frame, original) {
+    const sp = no.light?.userData?.sombraPerto
+    const mapa = no.shadowMap
+    const usar = this.cfg.mundo.sombraPertoCache && this.aplicado && sp && mapa && mapa.depthTexture.type === this.W.FloatType
+    if (!usar) { if (this.perto) this.perto.valido = false; return this.comParados(() => original.call(no, frame), no) }
+    const p = this.perto || (this.perto = { alvo: null, valido: false, stats: { refeitos: 0, quadros: 0 } })
+    const w = mapa.width, h = mapa.height
+    if (!p.alvo || p.alvo.width !== w || p.alvo.height !== h) {
+      if (p.alvo) { p.alvo.depthTexture.dispose(); p.alvo.dispose() }
+      const dt = new this.W.DepthTexture(w, h)
+      dt.type = this.W.FloatType
+      dt.name = 'SombraPertoParados'
+      p.alvo = new this.W.RenderTarget(w, h)
+      p.alvo.texture.name = 'SombraPertoParados'
+      p.alvo.depthTexture = dt
+      p.valido = false
+    }
+    const r = frame.renderer
+    const sig = (this.cfg.desempenho?.assinaturaUmaVez === false ? assinaturaEstaticos() : assinaturaEstaticosDoQuadro())
+    if (sp.refazerParados || !p.valido || sig !== p.assinatura) {
+      // só os parados (e as cópias recortadas dos blocos grandes), no alvo guardado
+      const shadow = no.shadow
+      const mascara = shadow.camera.layers.mask
+      shadow.camera.layers.mask = 1 << BIT_ESTATICO
+      r.setRenderTarget(p.alvo)
+      // 02/12/2026: só os filhos do topo com parado dentro do volume da sombra (render/percurso-topo.js)
+      let desfazer = SEM_NADA
+      if (this.percurso && this.cfg.mundo.paradosSoNaJanela !== false) { shadow.updateMatrices(no.light); desfazer = this.percurso.soParadosNaJanela(shadow.getFrustum()) }
+      try { this.comParados(() => original.call(no, frame), no) } finally { desfazer(); shadow.camera.layers.mask = mascara; r.setRenderTarget(mapa) }
+      p.valido = true
+      p.assinatura = sig
+      p.stats.refeitos++
+    }
+    r.copyTextureToTexture(p.alvo.depthTexture, mapa.depthTexture)
+    r.setRenderTarget(mapa)
+    const autoLimpar = r.autoClear
+    r.autoClear = false
+    const desfazer = this.esconderParados()
+    try { original.call(no, frame) } finally { r.autoClear = autoLimpar; desfazer() }
+    p.stats.quadros++
+  }
+
+  // no passe de quem se mexe (com os parados já copiados do cache), o three não precisa percorrer as partes da cena
+  // que só têm parados: medido 1,1 ms de percurso por sombra para achar 41 objetos (render/percurso-topo.js)
+  esconderParados() {
+    if (!this.percurso || this.cfg.mundo.sombraSemPercorrerParados === false) return SEM_NADA
+    if (this.cfg.mundo.sombraTrocaFilhos !== false) return this.percurso.soComSombraDinamica()
+    return this.percurso.esconderSemSombraDinamica()
   }
 
   get ligado() { return !!this.cfg.mundo.cacheSombra }
@@ -168,7 +232,7 @@ export class CacheSombraGpu {
       mapa.setSize(shadow.mapSize.width, shadow.mapSize.height, mapa.depth)
     }
     const chave = shadow.mapSize.width * 4096 + shadow.camera.right
-    const assinatura = assinaturaEstaticos()
+    const assinatura = (this.cfg.desempenho?.assinaturaUmaVez === false ? assinaturaEstaticos() : assinaturaEstaticosDoQuadro())
     if (this.trocar) {
       // o mapa novo (desenhado em fatias) passa a valer neste quadro, com a pose dele (já posta no sol pelo céu)
       const a = this.alvoEstatico
@@ -294,7 +358,8 @@ export class CacheSombraGpu {
     r.setRenderTarget(mapa)
     const autoLimpar = r.autoClear
     r.autoClear = false // limpar apagaria os parados que acabaram de ser copiados
-    try { original.call(no, frame) } finally { r.autoClear = autoLimpar }
+    const desfazer = this.esconderParados()
+    try { original.call(no, frame) } finally { r.autoClear = autoLimpar; desfazer() }
   }
 }
 
@@ -302,4 +367,25 @@ export class CacheSombraGpu {
 function aparece(o) {
   for (let n = o; n; n = n.parent) if (n.visible === false) return false
   return true
+}
+
+// Parados classificados uma vez (02/12/2026, maresia-busca): separar os ~6 mil parados em normais e grandes (recorte)
+// a cada refazer da sombra de perto custava 1,6 ms (consulta ao mapa do recorte e ao userData de cada um). A separação
+// fica guardada por lista e recorte, e é refeita quando o conjunto muda de tamanho (parado novo registrado).
+const _classes = new WeakMap()
+export function classificarParados(lista, recorte) {
+  const chave = recorte || _classes
+  let porLista = _classes.get(lista)
+  if (!porLista) _classes.set(lista, (porLista = new Map()))
+  const antes = porLista.get(chave)
+  if (antes && antes.tamanho === lista.size) return antes
+  const normais = [], grandes = []
+  for (const o of lista) {
+    if (o.userData.muitoLonge) continue
+    if (recorte && recorte.grande(o)) grandes.push(o)
+    else normais.push(o)
+  }
+  const r = { normais, grandes, tamanho: lista.size }
+  porLista.set(chave, r)
+  return r
 }

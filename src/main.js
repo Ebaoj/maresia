@@ -22,6 +22,8 @@ import { alturaChao } from './mundo/colisao.js'
 import { criarCeu } from './mundo/ceu.js'
 import { CacheSombra } from './render/cache-sombra.js'
 import { CacheSombraGpu } from './render/cache-sombra-gpu.js'
+import { PercursoTopo } from './render/percurso-topo.js'
+import { novoQuadroEstaticos } from './render/sombra-estatica.js'
 import { SombraPerto } from './render/sombra-perto.js'
 import { criarMar } from './mundo/mar.js'
 import { criarFaixas } from './mundo/faixas.js'
@@ -279,6 +281,10 @@ async function iniciar() {
   }
   ceu.usarCache(cacheSombra)
   sombraPerto.luz.userData.cacheSombraVizinho = cacheSombra // WebGPU: o mapa de perto desenha os parados também
+  // percurso do topo (01/12/2026, render/percurso-topo.js): matrizes sem entrar nas árvores congeladas, e as sombras de
+  // quem se mexe sem percorrer o que só tem parados
+  const percurso = new PercursoTopo(cena)
+  cacheSombra.percurso = percurso
   if (import.meta.env.DEV && !webgpu) {
     // todo material da cena precisa escrever a saída de luz (gLuz); avisa se algum esqueceu
     const faltando = new Set()
@@ -497,7 +503,9 @@ async function iniciar() {
     som.atualizar(distCosta(jogador.pos.x, jogador.pos.z), jogador.pos.y)
 
     if (!desenhar) return
-    cena.updateMatrixWorld() // a única do quadro; só ao desenhar, onde o three a fazia (a foto justa não muda)
+    // a única do quadro; só ao desenhar, onde o three a fazia (a foto justa não muda)
+    novoQuadroEstaticos()
+    if (cfg.desempenho.percursoMatrizes !== false) { percurso.passo(); percurso.atualizarMatrizes() } else cena.updateMatrixWorld()
     if (webgpu) {
       prepararCenaWebgpu(cena) // material novo já sai com a versão do WebGPU no primeiro desenho
       // primeiro desenho: tudo montado de uma vez (KAN-70 T1), não bloco a bloco andando

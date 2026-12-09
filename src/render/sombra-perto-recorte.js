@@ -83,6 +83,7 @@ export class RecortePerto {
     proxy.matrixWorld.copy(o.matrixWorld)
     proxy.frustumCulled = false
     proxy.castShadow = true
+    proxy.layers.enable(1) // BIT_ESTATICO: entram no passe dos parados do mapa de perto guardado (cache-sombra-gpu.js)
     proxy.receiveShadow = false
     proxy.visible = false
     proxy.count = 0

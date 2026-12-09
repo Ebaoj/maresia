@@ -71,7 +71,7 @@ export const PADRAO = {
     arcPreto: 0.04,              // níveis: o que vira preto (conceito-sertão: escuro com cor, nunca preto; era 0,07)
     arcBranco: 0.94,             // níveis: o que vira branco (a cal ao sol)
     arcSombraFria: 1.0,          // a luz do chão puxa para a do céu (sombra azul, não marrom)
-    arcOclusao: 0.55,            // sombra de contato no visual Arcane
+    arcOclusao: 0,               // sombra de contato no visual Arcane. 01/12/2026: desligada pelo Joabe (era 0,55: fazia penumbra em volta dos personagens e ele não viu diferença com e sem em 4 lugares e 2 horas; fotos em maresia-pesquisa/biblia/testes/penumbra)
     // reboco envelhecido (item 4, src/mundo/desgaste.js) e quina clara (na tela)
     arcDesgaste: 1.0,            // manchas de caiação, escorridos, umidade, sujeira na base, reboco caído mostrando a pedra
     arcAresta: 0.7,              // quina gasta e clara (perto, até ~45 m)
@@ -166,7 +166,7 @@ export const PADRAO = {
     intensidadePontosLuz: 0.4,
     corPontoLuz: '#fff1c9',
     limiarHachuraLuz: 0.16,  // abaixo de quanta luz entra hachura (só no quase breu: hachura tem função)
-    hachuraOclusao: 1.0,     // cantos (oclusão) viram hachura
+    hachuraOclusao: 0,       // cantos (oclusão) viram hachura. 02/12/2026: desligada pelo Joabe junto com a sombra de contato (era 1,0); com as duas em 0 a passada de oclusão não roda (pos/oclusao-usada.js)
     hachuraCruzada: 0.7,     // segunda camada de hachura nas sombras mais fundas
     brilhoEmPontos: 0.85,    // o brilho das luzes vira pontos que crescem com a intensidade
     distanciaReticula: 120,  // pontos e hachura somem até essa distância (m), contra cintilação ao longe
@@ -398,6 +398,12 @@ export const PADRAO = {
     sombraPertoACada: 1,       // a cada quantos quadros o mapa de perto é refeito. 27/10/2026: 1 (era 2: a sombra de quem anda dava tranco a 30 Hz); custa +7,5% do quadro no SwiftShader; desde 30/11/2026 o governador não volta mais a 2 (dava tranco e pisca)
     cacheSombraFatias: 6,       // fluido 23/10/2026 (render/cache-sombra-gpu.js): o mapa novo dos parados é desenhado em tantas fatias, uma por quadro, e só então troca (1 = de uma vez, como antes; WebGPU)
     sombraPertoRecorte: true,   // fluido 22/10/2026 (render/sombra-perto-recorte.js): o bloco grande de cópias entra no mapa de perto só com as cópias da janela (WebGPU)
+    sombraPertoCache: true,     // 01/12/2026 (ligado por decisão do Joabe: "guarda"; medido 1,3 ms, visual igual) (render/sombra-perto.js, cache-sombra-gpu.js; só WebGPU): os parados do mapa de perto guardados, refeitos só quando a janela anda sombraPertoCachePasso m ou o sol mexe meio texel na ponta de um parado de sombraPertoCacheAltura m; quem se mexe continua todo quadro. Em teste (maresia-busca)
+    sombraPertoCachePasso: 2,
+    paradosSoNaJanela: true, // 02/12/2026 (percurso-topo.js soParadosNaJanela): o refazer dos parados de perto só percorre os filhos com parado no volume da sombra
+    sombraTrocaFilhos: true, // 01/12/2026 (E3, percurso-topo.js soComSombraDinamica): troca a lista de filhos em vez de esconder um a um
+    sombraSemPercorrerParados: true, // 01/12/2026 (render/percurso-topo.js): nas sombras de quem se mexe, o three não percorre o que só tem parados (medido -0,8 a -1,3 ms)
+    sombraPertoCacheAltura: 12,
     sombraPertoBorda: 0.12,     // fração da janela de perto em que ela se mistura com a de longe
     sombraPertoAFrente: 8,      // metros à frente do jogador (para onde a câmera olha) onde a janela de perto fica
     sombraVies: 0.03,           // metros: tira o "acne" (sombra de si mesmo); o de antes eram 0,86 m e a sombra descolava do pé
@@ -548,6 +554,10 @@ export const PADRAO = {
     travar: false,         // prende o jogador na fatia vertical da Praia do Peixe (mundo/fatia.js); 27/10/2026: solto por padrão, ?fatia na URL prende
   },
   desempenho: {
+    assinaturaUmaVez: true, // 01/12/2026 (E4, sombra-estatica.js): assinatura dos parados calculada uma vez por quadro
+    paradosClassificados: true, // 02/12/2026 (render/cache-sombra-gpu.js classificarParados): a separação dos parados em normais e grandes guardada (o refazer de perto gastava 1,6 ms nela)
+    copiasEmFatias: true, // 02/12/2026 (mundo/muito-longe.js atualizarCopias): a redistribuição das cópias de longe repartida em 6 quadros (picos de 6 a 14,6 ms andando)
+    percursoMatrizes: true, // 01/12/2026 (render/percurso-topo.js): as matrizes do quadro sem entrar nas árvores todas congeladas (medido -0,8 ms)
     resolucao: 1.0,        // 24/10/2026: era 1,25; o perfil padrão é o "medio" (src/qualidade.js)
     mostrarFps: true,      // contagem de FPS no alto da tela
     renderizador: 'webgpu', // 01/12/2026: o padrão (decisão do Joabe); sem WebGPU no navegador o jogo cai sozinho no WebGL (render/renderizador.js, escolherRenderizador)
@@ -605,6 +615,8 @@ function mesclar(base, salvo) {
 // Padrão que mudou: o painel salva a config inteira, então quem salvou qualquer ajuste guardou também o padrão
 // antigo destas chaves e nunca veria o novo. Valor salvo igual ao padrão antigo vira o padrão novo.
 export const PADRAO_MUDOU = [
+  ['estilo.hachuraOclusao', 1.0, 0], // 02/12/2026: hachura dos cantos desligada
+  ['estilo.arcOclusao', 0.55, 0], // 01/12/2026: sombra de contato desligada (penumbra em volta dos personagens)
   ['fatia.travar', true, false], // 27/10/2026: o jogo começa na Praça do Ferreira, sem a trava da fatia (?fatia prende)
   ['mundo.passoSombraMin', 4, 0], // 21/10/2026: a sombra dava um tranco a cada 4 s
   ['mundo.marcosNorte.corSe', '#cddbd6', '#bccfc6'], // 21/10/2026: reboco dos marcos, cores refeitas pelos conceitos

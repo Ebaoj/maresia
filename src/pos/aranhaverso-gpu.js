@@ -6,6 +6,7 @@
 // - profundidade de 0 a 1 (no WebGL, de -1 a 1 antes da projeção inversa)
 // - coordenada do pixel com origem em cima (gl_FragCoord do WebGL tem origem embaixo)
 
+import { precisaOclusao } from './oclusao-usada.js'
 import * as THREE from 'three'
 import { Aranhaverso } from './aranhaverso.js'
 import { ref, funcoes, modulo, amostraAlvo } from '../render/gpu/comum.js'
@@ -169,7 +170,7 @@ export class AranhaversoGpu {
     r.setMRT(null)
 
     // 3. oclusão
-    if (e.oclusao > 0) {
+    if (precisaOclusao(e)) {
       b.uOclusao.uProj.value.copy(cam.projectionMatrix)
       b.uOclusao.uProjInv.value.copy(cam.projectionMatrixInverse)
       b.uOclusao.uCamMundo.value.copy(cam.matrixWorld)

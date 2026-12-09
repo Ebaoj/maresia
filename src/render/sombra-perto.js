@@ -18,6 +18,8 @@ import * as THREE from 'three'
 import { alinharAoTexel, viesNormalizado, texelM } from './sombra-luz.js'
 import { filtroTsl, raioDoFiltro } from './filtro-sombra.js'
 
+const _d = new THREE.Vector3()
+const _cAlvo = new THREE.Vector3()
 const DIST_LUZ = 250 // a câmera de sombra fica a esta distância do centro, na direção do sol
 const PROFUNDIDADE = 160 // além do centro (o chão da janela inclinada pelo sol baixo)
 
@@ -65,6 +67,7 @@ export class SombraPerto {
     luz.name = 'sol de perto (só sombra)'
     luz.shadow.mapSize.set(cfg.mundo.sombraPertoResolucao ?? 1024, cfg.mundo.sombraPertoResolucao ?? 1024)
     this.luz = luz
+    luz.userData.sombraPerto = this
     this._centro = new THREE.Vector3()
     this._ancora = null // centro alinhado do quadro anterior: a grade de texels passa por ele
     this._dir = new THREE.Vector3(0, 1, 0)
@@ -156,12 +159,37 @@ export class SombraPerto {
       // de profundidade (de novo se a resolução mudar e o mapa for descartado).
       if (!ligado) redesenhar = !luz.shadow.map && !!m.sombras
     }
-    luz.shadow.needsUpdate = redesenhar
+    luz.shadow.needsUpdate = !!redesenhar
     // A luz só anda no quadro em que o mapa é redesenhado (30/11/2026). No WebGPU a matriz da sombra segue a luz todo
     // quadro (lightShadowMatrix, com castShadow falso): com a luz andando entre um redesenho e outro, o mapa velho era
     // lido na posição nova e as sombras escorregavam e davam tranco em volta do personagem (a cada 2 quadros, ou o
     // tempo todo com a sombra de perto desligada pelo governador).
-    if (redesenhar) {
+    // Parados guardados (01/12/2026, cfg.mundo.sombraPertoCache): o mapa de perto passa a ter duas camadas, como o de
+    // longe (cache-sombra-gpu.js). A dos parados só é refeita quando a janela anda ou o sol mexe o bastante para a ponta
+    // da sombra mais alta (sombraPertoCacheAltura, m) andar meio texel; a de quem se mexe continua todo quadro. Entre
+    // um refazer e outro, a luz fica parada (a matriz que os materiais leem é a do mapa guardado).
+    this.refazerParados = false
+    if (redesenhar && this.W && m.sombraPertoCache && this.luz.userData.cacheSombraVizinho?.aplicado) {
+      const d = _d.copy(dirLuz).normalize()
+      alinharAoTexel(centro, d, texel, _cAlvo, this._ancora)
+      const alt = m.sombraPertoCacheAltura ?? 12
+      const passo = m.sombraPertoCachePasso ?? 2
+      const sinE = Math.max(0.05, Math.abs(d.y))
+      // ângulo que move meio texel a ponta da sombra de um parado de altura alt: dL = alt * dE / sin²(E)
+      const limiar = (0.5 * texel * sinE * sinE) / alt
+      const andou = this._ancora ? _cAlvo.distanceTo(this._centro) : Infinity
+      const virou = this._ancora ? d.angleTo(this._dir) : Infinity
+      const mudouTam = this._tamCache !== tam || this._resCache !== luz.shadow.mapSize.x
+      if (!this._ancora || andou > passo || virou > limiar || mudouTam) {
+        this.refazerParados = true
+        this._tamCache = tam
+        this._resCache = luz.shadow.mapSize.x
+        this.stats.paradosRefeitos = (this.stats.paradosRefeitos || 0) + 1
+      } else redesenhar = 'so-dinamicos'
+    }
+    if (redesenhar === 'so-dinamicos') {
+      // a luz fica onde o mapa dos parados foi feito; só quem se mexe é desenhado de novo, na mesma pose
+    } else if (redesenhar) {
       this._dir.copy(dirLuz).normalize()
       // grade presa ao centro do quadro anterior (sombra-luz.js): o sol girando não faz a borda piscar (pisca 22/10/2026)
       alinharAoTexel(centro, this._dir, texel, this._centro, this._ancora)

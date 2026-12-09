@@ -434,11 +434,42 @@ export function seguirOriginal(m, nm) {
 // (alphaTest, transparent) sobem a versão do material nas mesmas ocasiões em que subiriam no original.
 export function sincronizarSeguidos(lista = seguidos) {
   for (let i = 0; i < lista.length; i++) {
-    const [m, nm, chaves] = lista[i]
-    for (let j = 0; j < chaves.length; j++) {
-      const k = chaves[j]
-      if (nm[k] !== m[k]) nm[k] = m[k]
-    }
+    const e = lista[i]
+    let b = e[3]
+    if (b === undefined) b = e[3] = mascaraDinamicas(e[2])
+    if (b < 0) sincronizarGenerico(e) // chave fora de DINAMICAS (só em teste)
+    else sincronizarFixo(e[0], e[1], b)
+  }
+}
+
+// 01/12/2026 (maresia-busca): a leitura por nome variável (m[k]) em 210 materiais de formas diferentes custava
+// 0,22 ms por quadro (AWS g4dn); com os nomes escritos no código, cada leitura fica rápida. Mesma regra: só o que a
+// entrada segue (máscara de bits na ordem de DINAMICAS), só quando difere.
+function mascaraDinamicas(chaves) {
+  let b = 0
+  for (const k of chaves) { const i = DINAMICAS.indexOf(k); if (i < 0) return -1; b |= 1 << i }
+  return b
+}
+function sincronizarFixo(m, nm, b) {
+  if (b & 1 && nm.color !== m.color) nm.color = m.color
+  if (b & 2 && nm.opacity !== m.opacity) nm.opacity = m.opacity
+  if (b & 4 && nm.transparent !== m.transparent) nm.transparent = m.transparent
+  if (b & 8 && nm.visible !== m.visible) nm.visible = m.visible
+  if (b & 16 && nm.map !== m.map) nm.map = m.map
+  if (b & 32 && nm.alphaMap !== m.alphaMap) nm.alphaMap = m.alphaMap
+  if (b & 64 && nm.emissive !== m.emissive) nm.emissive = m.emissive
+  if (b & 128 && nm.emissiveIntensity !== m.emissiveIntensity) nm.emissiveIntensity = m.emissiveIntensity
+  if (b & 256 && nm.side !== m.side) nm.side = m.side
+  if (b & 512 && nm.depthWrite !== m.depthWrite) nm.depthWrite = m.depthWrite
+  if (b & 1024 && nm.depthTest !== m.depthTest) nm.depthTest = m.depthTest
+  if (b & 2048 && nm.alphaTest !== m.alphaTest) nm.alphaTest = m.alphaTest
+  if (b & 4096 && nm.blending !== m.blending) nm.blending = m.blending
+  if (b & 8192 && nm.gradientMap !== m.gradientMap) nm.gradientMap = m.gradientMap
+}
+function sincronizarGenerico([m, nm, chaves]) {
+  for (let j = 0; j < chaves.length; j++) {
+    const k = chaves[j]
+    if (nm[k] !== m[k]) nm[k] = m[k]
   }
 }
 
@@ -579,7 +610,9 @@ export function preaquecerWebgpu(cena, desenhar) {
   const mexidos = []
   cena.traverse((o) => {
     if (o.userData.nuncaDesenha) return // caixas de colisão da câmera: invisíveis sempre
-    mexidos.push([o, o.visible, o.frustumCulled, o.geometry?.isInstancedBufferGeometry ? o.geometry.instanceCount : null])
+    mexidos.push([o, o.visible, o.frustumCulled, o.geometry?.isInstancedBufferGeometry ? o.geometry.instanceCount : null, o.isInstancedMesh ? o.count : null])
+    // bloco de cópias com zero cópias agora (muito-longe.js: some do percurso com count 0) também precisa do shader
+    if (o.isInstancedMesh && o.count === 0) o.count = 1
     o.visible = true
     o.frustumCulled = false
     // grama: bloco com zero folhas no momento também precisa do shader pronto
@@ -588,7 +621,8 @@ export function preaquecerWebgpu(cena, desenhar) {
   try {
     desenhar()
   } finally {
-    for (const [o, visivel, corte, n] of mexidos) {
+    for (const [o, visivel, corte, n, c] of [...mexidos].reverse()) {
+      if (c !== null) o.count = c
       o.visible = visivel
       o.frustumCulled = corte
       if (n !== null) o.geometry.instanceCount = n
