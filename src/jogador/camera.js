@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { alturaChao } from '../mundo/colisao.js'
 import { prepararSolidos, solidosAoAlcance } from '../mundo/solidos.js'
 import { clamp } from '../utils.js'
+import { cameraDaUrl } from './camera-url.js'
 
 // 24/10/2026: o feixe da câmera roda em todo quadro (até 7 vezes) e alocava: o ponto desejado, o objeto de
 // resposta, as listas dos raios e das tentativas, e a lista de acertos do raycaster. Agora são fixos.
@@ -17,7 +18,14 @@ export class CameraTerceiraPessoa {
     this.camera = camera
     this.cfg = cfg
     this.yaw = yaw
-    this.pitch = 0.22
+    this.pitch = cfg.camera.inclinacao ?? 0.22
+    // ?camera=baixa: na altura dos olhos do neto (camera-url.js), só nesta abertura
+    const daUrl = cameraDaUrl()
+    if (daUrl) {
+      cfg.camera.altura = daUrl.altura
+      cfg.camera.distancia = daUrl.distancia
+      this.pitch = daUrl.pitch
+    }
     this.dist = cfg.camera.distancia
     this.alvo = new THREE.Vector3()
     this.corrida = 0

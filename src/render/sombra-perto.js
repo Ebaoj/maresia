@@ -73,7 +73,10 @@ export class SombraPerto {
     if (W) {
       // fora da cena: não ilumina; o ShadowNode dela é criado aqui e entra na sombra do sol
       luz.castShadow = false
-      this.uBorda = W.uniform(0.12)
+      // o peso da sombra de perto na mistura: no grupo do desenho (uma vez por passe, para todos). No grupo de objeto
+      // (o padrão), o atalho de objetos parados (renderizador.js) não o regravava no chão e nos prédios, que ficavam
+      // com o peso do começo da sessão: ligar ou desligar a sombra de perto não chegava a eles (30/11/2026)
+      this.uBorda = W.uniform(0.12).setGroup(W.renderGroup)
       const filtro = cfg.mundo.sombraFiltro === 'three' ? undefined : filtroTsl(W)
       sol.shadow.filterNode = filtro
       luz.shadow.filterNode = filtro
@@ -107,27 +110,25 @@ export class SombraPerto {
     const sc = luz.shadow.camera
     const tam = Math.max(8, m.sombraPertoTamanho ?? 48)
     const res = m.sombraPertoResolucao ?? 1024
-    if (luz.shadow.mapSize.x !== res) {
+    // WebGL: resolução nova, o mapa é refeito do zero, como sempre foi.
+    // WebGPU: a resolução vale só até o mapa existir. Trocar depois destrói a textura do mapa (descartando, ou pelo
+    // setSize do three) e, na r187, o grupo de ligações do passe principal (clonado por contexto de desenho) não é
+    // avisado e continua apontando para a textura destruída em todo quadro: "Destroyed texture ShadowDepthTexture
+    // used in a submit" e a placa recusa o desenho (leve-f1, cenário sombraPertoTrocaResolucao). O governador baixa
+    // a resolução quando o jogo pesa (degrau sombra-perto-leve); no WebGPU o alívio desse degrau fica com
+    // sombraPertoACada.
+    if (luz.shadow.mapSize.x !== res && (!this.W || !luz.shadow.map)) {
       luz.shadow.mapSize.set(res, res)
-      if (luz.shadow.map) { luz.shadow.map.dispose(); luz.shadow.map = null }
+      if (!this.W && luz.shadow.map) { luz.shadow.map.dispose(); luz.shadow.map = null }
     }
     if (sc.right !== tam / 2 || sc.far !== DIST_LUZ + PROFUNDIDADE) {
       sc.left = -tam / 2; sc.right = tam / 2; sc.top = tam / 2; sc.bottom = -tam / 2
       sc.near = 1; sc.far = DIST_LUZ + PROFUNDIDADE
       sc.updateProjectionMatrix()
     }
-    const texel = texelM(tam, res)
-    this._dir.copy(dirLuz).normalize()
-    // grade presa ao centro do quadro anterior (sombra-luz.js): o sol girando não faz a borda piscar (pisca 22/10/2026)
-    alinharAoTexel(centro, this._dir, texel, this._centro, this._ancora)
-    ;(this._ancora ||= new THREE.Vector3()).copy(this._centro)
-    luz.position.copy(this._centro).addScaledVector(this._dir, DIST_LUZ)
-    luz.target.position.copy(this._centro)
-    luz.updateMatrixWorld()
-    luz.target.updateMatrixWorld()
-    luz.shadow.bias = viesNormalizado(m.sombraVies ?? 0.03, sc.near, sc.far)
-    luz.shadow.normalBias = (m.sombraViesNormal ?? 1) * texel
-    luz.shadow.radius = raioDoFiltro(this.cfg)
+    // o texel do mapa de verdade: no WebGPU ele pode ter ficado no tamanho em que nasceu (acima), e com o do cfg o viés
+    // normal dobrava e a grade de alinhamento caía em meio texel (revisão da leve-f1)
+    const texel = texelM(tam, luz.shadow.mapSize.x)
     const ligado = this.ligado
     const borda = ligado ? Math.min(0.5, Math.max(0.01, m.sombraPertoBorda ?? 0.12)) : 0
     // O mapa de perto é refeito a cada N quadros (24/10/2026): refazer todo quadro é um passe de sombra
@@ -137,25 +138,42 @@ export class SombraPerto {
     this.contador = (this.contador + 1) % aCada
     const refazer = ligado && this.contador === 0
     if (refazer) this.stats.refeitos++
+    let redesenhar = refazer
     if (this.W) {
       this.uBorda.value = borda
       // autoUpdate desligado: quem manda é o needsUpdate, que o jogo liga a cada N quadros
       luz.shadow.autoUpdate = false
-      luz.shadow.needsUpdate = refazer
     } else {
       // WebGL: projetar sombra fica ligado junto com a do sol (ligar e desligar recompila todos os materiais);
       // desligado, a faixa vai a 0 (o shader só lê o de longe) e o mapa não é redesenhado
       luz.castShadow = !!m.sombras
       luz.shadow.intensity = borda
       luz.shadow.autoUpdate = false
-      luz.shadow.needsUpdate = refazer
       // Desligado, o mapa não é redesenhado, mas TEM de existir: o shader declara directionalShadowMap[ 1 ] como
       // sampler2DShadow, e sem mapa o three liga ali a textura vazia (RGBA). O ANGLE sobre Metal (Chrome no Mac)
       // recusa todo desenho com "Mismatch between texture format and sampler type" mesmo com o ramo do shader
       // que lê o mapa de perto nunca rodando (o mundo saía branco). Então um passe, uma vez, só para criar o mapa
       // de profundidade (de novo se a resolução mudar e o mapa for descartado).
-      if (!ligado) luz.shadow.needsUpdate = !luz.shadow.map && !!m.sombras
+      if (!ligado) redesenhar = !luz.shadow.map && !!m.sombras
     }
+    luz.shadow.needsUpdate = redesenhar
+    // A luz só anda no quadro em que o mapa é redesenhado (30/11/2026). No WebGPU a matriz da sombra segue a luz todo
+    // quadro (lightShadowMatrix, com castShadow falso): com a luz andando entre um redesenho e outro, o mapa velho era
+    // lido na posição nova e as sombras escorregavam e davam tranco em volta do personagem (a cada 2 quadros, ou o
+    // tempo todo com a sombra de perto desligada pelo governador).
+    if (redesenhar) {
+      this._dir.copy(dirLuz).normalize()
+      // grade presa ao centro do quadro anterior (sombra-luz.js): o sol girando não faz a borda piscar (pisca 22/10/2026)
+      alinharAoTexel(centro, this._dir, texel, this._centro, this._ancora)
+      ;(this._ancora ||= new THREE.Vector3()).copy(this._centro)
+      luz.position.copy(this._centro).addScaledVector(this._dir, DIST_LUZ)
+      luz.target.position.copy(this._centro)
+      luz.updateMatrixWorld()
+      luz.target.updateMatrixWorld()
+    }
+    luz.shadow.bias = viesNormalizado(m.sombraVies ?? 0.03, sc.near, sc.far)
+    luz.shadow.normalBias = (m.sombraViesNormal ?? 1) * texel
+    luz.shadow.radius = raioDoFiltro(this.cfg)
     this.stats.texelCm = +(texel * 100).toFixed(2)
     this.stats.ligado = ligado
   }

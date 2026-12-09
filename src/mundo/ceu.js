@@ -2,6 +2,7 @@
 // Cada hora do dia tem uma paleta; entre elas, as cores se misturam.
 
 import * as THREE from 'three'
+import { pbrLigado, uPbrTom, nevoaPbr } from '../render/pbr.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { globais } from '../globais.js'
 import { gradienteToon, pintar } from '../materiais.js'
@@ -185,6 +186,7 @@ export function criarCeu(cena, cfg = null) {
     sol.color.copy(p.luz).lerp(corDourada.set(cfg.estilo.arcDouradaLuz || '#ff9d55'), dourada * 0.3)
     sol.intensity = p.int * pertoHorizonte * (1 + 0.12 * dourada)
     globais.uSolCor.value.copy(sol.color)
+    globais.uSolInt.value = sol.intensity
     // Sombra estável: o centro da área de sombra anda em passos do tamanho de um pixel
     // do mapa de sombra, medidos no plano da luz. Assim a borda das sombras não "ferve"
     // quando o jogador anda.
@@ -219,6 +221,8 @@ export function criarCeu(cena, cfg = null) {
     hemi.color.lerp(corDouradaSombra.set(cfg.estilo.arcDouradaSombra || '#36508a'), dourada * 0.45)
     // 3b: a luz que sobe do chão era areia (marrom) e sujava a sombra; no visual Arcane ela puxa para a luz de céu
     if (cfg.estilo.visual === 'arcane') hemi.groundColor.lerp(hemi.color, cfg.estilo.arcSombraFria ?? 0)
+    // chave ?pbr=1 (render/pbr.js): luz física sem o pintor de luz; o céu mais forte para a sombra não virar breu
+    if (pbrLigado()) hemi.intensity *= cfg.estilo.pbrCeu ?? 1
     const lum = (c) => 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
     globais.uLuzRef.value = Math.max(0.2, sol.intensity * lum(sol.color) + hemi.intensity * lum(hemi.color))
 
@@ -236,6 +240,9 @@ export function criarCeu(cena, cfg = null) {
       globais.uArCor.value.copy(p.hor).lerp(p.topo, 0.45 * (1 - quente))
     }
     const nevoa = p.hor.clone().lerp(p.topo, 0.25)
+    // PBR com o céu pelo inverso do ACES (ceu-pintado.js): a névoa (e quem funde com o céu pela uNevoaCor, serras e
+    // telhados de longe) leva a mesma compensação, senão o fundo enevoado fica bem mais escuro que o céu logo acima
+    if (pbrLigado() && uPbrTom.ceuInverso.value === 1) nevoa.fromArray(nevoaPbr(nevoa.toArray(), p.hor.toArray(), uPbrTom.exposicao.value))
     cena.fog.color.copy(nevoa)
     cena.fog.near = cfg.mundo.nevoaPerto
     cena.fog.far = cfg.mundo.nevoaLonge

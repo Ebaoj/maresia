@@ -28,13 +28,13 @@ const url = process.argv[2] || 'http://localhost:5222/'
 const plano = JSON.parse(readFileSync(process.argv[3], 'utf8'))
 const PASTA = process.argv[4] || 'docs/capturas/pisca/quadros'
 const RENDERIZADOR = process.env.RENDERIZADOR || 'webgpu'
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+import { CHROME, GPU_ARGS } from './chrome-local.mjs'
 const PORTA = 9223 + (Number(process.env.PORTA_EXTRA) || 0)
 
 mkdirSync(PASTA, { recursive: true })
 const perfil = mkdtempSync(join(tmpdir(), 'maresia-pisca-'))
 const chrome = spawn(CHROME, [
-  '--headless=new', '--no-sandbox', '--enable-unsafe-webgpu', '--use-angle=metal',
+  '--headless=new', '--no-sandbox', '--enable-unsafe-webgpu', ...GPU_ARGS,
   '--enable-features=Vulkan,UseSkiaRenderer',
   `--remote-debugging-port=${PORTA}`, `--user-data-dir=${perfil}`, '--window-size=1280,720', 'about:blank',
 ], { stdio: 'ignore', detached: true })

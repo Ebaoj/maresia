@@ -18,7 +18,7 @@ const RENDERIZADOR = process.env.RENDERIZADOR || 'webgpu'
 const [LARG, ALT] = (process.env.JANELA || '1600x900').split('x').map(Number)
 const DPR = Number(process.env.DPR || 1.25)
 const CFG_INICIAL = JSON.parse(process.env.CFG_INICIAL || '{}')
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+import { CHROME, GPU_ARGS } from './chrome-local.mjs'
 const PORTA = 9871 + (Number(process.env.PORTA_EXTRA) || 0)
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -38,10 +38,12 @@ if (contar(`lsof -nP -iTCP:${PORTA} -sTCP:LISTEN | grep -c LISTEN`)) { console.e
 try { const r = await fetch(url); if (!r.ok) throw new Error(r.status) } catch (e) { console.error(`servidor ${url} fora do ar (${e.message})`); process.exit(3) }
 const perfil = mkdtempSync(join(tmpdir(), 'maresia-fluido-'))
 const chrome = spawn(CHROME, [
-  '--headless=new', '--no-sandbox', '--enable-unsafe-webgpu', '--use-angle=metal',
+  '--headless=new', '--no-sandbox', '--enable-unsafe-webgpu', ...GPU_ARGS,
   '--enable-features=Vulkan,UseSkiaRenderer',
   // cronômetro de GPU sem o arredondamento de 100 µs do Chrome (só para medir)
   '--enable-webgpu-developer-features',
+  // heap de JS exato (sem isso, performance.memory devolve o valor arredondado em faixas)
+  '--enable-precise-memory-info',
   `--remote-debugging-port=${PORTA}`, `--user-data-dir=${perfil}`,
   `--window-size=${LARG},${ALT}`, 'about:blank',
 ], { stdio: 'ignore', detached: true })
@@ -195,7 +197,10 @@ try {
 } finally {
   const graves = logs.filter((l) => !/Redefinition of node|toNonIndexed|semCache|THREE.Clock/.test(l))
   if (graves.length) console.log(graves.slice(0, 30).join('\n'))
-  if (SAIDA) writeFileSync(SAIDA, JSON.stringify({ quando: new Date().toISOString(), renderizador: RENDERIZADOR, janela: `${LARG}x${ALT}@${DPR}`, resultados, logs: graves.slice(0, 50) }, null, 1))
+  // contagem inteira (logs guarda só as 50 primeiras): erros de validação da GPU contam uma vez por erro (o three e o
+  // Chrome escrevem cada um em duas linhas; conta a do three)
+  const contagemLogs = { total: graves.length, gpu: graves.filter((l) => /GPUValidationError/.test(l)).length }
+  if (SAIDA) writeFileSync(SAIDA, JSON.stringify({ quando: new Date().toISOString(), renderizador: RENDERIZADOR, janela: `${LARG}x${ALT}@${DPR}`, resultados, logs: graves.slice(0, 50), contagemLogs }, null, 1))
   try { ws?.close() } catch { /* */ }
   try { process.kill(-chrome.pid, 'SIGKILL') } catch { /* */ }
   await dormir(500)

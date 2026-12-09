@@ -11,13 +11,14 @@ import { spawn } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { reprovam as filtrarReprovam } from './console-reprova.mjs'
 
 const url = process.argv[2] || 'http://localhost:5195/'
 const ORDEM = ['semErros', 'pesParados', 'poseCongelada', 'meiaVolta', 'meiaVoltaRapida', 'meiaVoltaInterrompida',
-  'sentarLevantar', 'copiasUnicas', 'copiasQueCrescem', 'sombrasCopias', 'pegadasNaAreia',
+  'sentarLevantar', 'copiasUnicas', 'copiasQueCrescem', 'copiasDeQuantidadesDiferentes', 'sombrasCopias', 'sombraPertoTrocaResolucao', 'pegadasNaAreia',
   'propriedadeEmJogo', 'programasReaproveitados', 'semRecompilarParado']
 const cenarios = process.argv[3] ? process.argv[3].split(',').filter(Boolean) : ORDEM
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+import { CHROME, GPU_ARGS } from './chrome-local.mjs'
 const PORTA = 9333 + (Number(process.env.PORTA_EXTRA) || 0)
 
 const perfil = mkdtempSync(join(tmpdir(), 'maresia-cenarios-'))
@@ -27,7 +28,7 @@ const chrome = spawn(CHROME, [
   '--headless=new', '--no-sandbox',
   // o WebGPU precisa do Dawn: --enable-unsafe-webgpu libera o adaptador e o
   // --use-angle=metal usa a GPU de verdade da maquina (no Mac, o Dawn fala Metal)
-  '--enable-unsafe-webgpu', '--use-angle=metal',
+  '--enable-unsafe-webgpu', ...GPU_ARGS,
   '--enable-features=Vulkan,UseSkiaRenderer',
   `--remote-debugging-port=${PORTA}`, `--user-data-dir=${perfil}`,
   '--window-size=1280,720', 'about:blank',
@@ -137,10 +138,8 @@ try {
       console.log(quebrados.valor)
     }
 
-    // o console: o Chrome pede o favicon sozinho e a fonte do Google às vezes não entra
-    const externos = ['favicon.ico', 'fonts.googleapis.com', 'fonts.gstatic.com', 'localStorage']
-    const reprovam = avisos.filter((a) => !externos.some((e) => a.includes(e)))
-      .filter((a) => a.startsWith(('[error]', '[exceção]', '[log error]')) || a.includes('sem saída de luz') || a.includes('não compilaram') || a.includes('Congelado e movido'))
+    // o console (o filtro e o que fica de fora estão em scripts/console-reprova.mjs, com teste)
+    const reprovam = filtrarReprovam(avisos)
     console.log(`--- console: ${reprovam.length ? 'REPROVA' : 'limpo'} ---`)
     for (const a of reprovam.slice(0, 12)) console.log('   ' + a)
     if (reprovam.length) falhas++

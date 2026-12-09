@@ -173,57 +173,7 @@ function criarClasse(W) {
     // (begin_vertex), depois morph e esqueleto, depois o código que roda sobre o corpo já animado, e só então a
     // cópia é posta no mundo (instanceMatrix). O three/webgpu aplica positionNode depois da cópia. (three 0.186:
     // quem abre e fecha a pilha do vértice é o setupVertex; aqui só a posição local, devolvida no fim.)
-    setupPosition(builder) {
-      const { object } = builder
-      // three-virtual-geometry (KAN-71): a geometria não fica em atributos, é lida das listas dela na placa. O
-      // positionNode dela devolve a posição já com a cópia no mundo (o objeto fica na origem) e grava a normal local
-      // e a do mundo (vVgWorldNormal). Antes de ela montar as listas o positionNode ainda não existe
-      if (object.isVirtualMesh || object.isVirtualMeshPart) {
-        if (this.positionNode) positionLocal.assign(this.positionNode)
-        const nMundoVg = normalize(varyingProperty('vec3', 'vVgWorldNormal'))
-        this.nMundo.assign(nMundoVg)
-        // código de vértice do material que lê a posição no mundo (reboco, telhas): na vg a posição já sai no mundo
-        const extraVg = this.original.userData.tsl
-        // âncora da troca por pontilhado (render/dissolver.js): a origem da cópia
-        if (this.original.userData.dissolver) { this.ancora = varyingProperty('vec3', 'vAncoraD'); this.ancora.assign(varyingProperty('vec3', 'vVgInstanceOrigin')) }
-        if (extraVg?.posicaoVg) extraVg.posicaoVg({ W, builder, mundo: positionLocal, normalMundo: nMundoVg, origem: varyingProperty('vec3', 'vVgInstanceOrigin') })
-        return positionLocal
-      }
-      const geometry = object.geometry
-      const extra = this.original.userData.tsl
-      const inst = object.isInstancedMesh && object.instanceMatrix?.isInstancedBufferAttribute ? matrizInstancia(W, object) : null
-      const instMat = inst?.no || null
-      const ctx = { W, builder, material: this.original, objeto: object, instancia: instMat }
-      // âncora da troca por pontilhado (render/dissolver.js): a origem da cópia (ou do objeto) no mundo
-      if (this.original.userData.dissolver) {
-        this.ancora = varyingProperty('vec3', 'vAncoraD')
-        const o = W.vec4(0.0, 0.0, 0.0, 1.0)
-        this.ancora.assign((instMat ? modelWorldMatrix.mul(instMat).mul(o) : modelWorldMatrix.mul(o)).xyz)
-      }
-      // ponto em que a pintura se prende (textura em três eixos, pincelada): a posição antes do vento, para a
-      // textura andar junto com a folha que balança e não escorrer por cima dela (vento-arvores.js)
-      if (extra?.pintura) {
-        this.pPintura = varyingProperty('vec3', 'vPMundoPintura')
-        const loc = W.vec4(extra.pintura(ctx), 1.0)
-        this.pPintura.assign((instMat ? modelWorldMatrix.mul(instMat).mul(loc) : modelWorldMatrix.mul(loc)).xyz)
-      }
-      if (extra?.posicao) positionLocal.assign(extra.posicao(ctx))
-      if (geometry.morphAttributes.position || geometry.morphAttributes.normal || geometry.morphAttributes.color) W.morphReference(object)
-      if (object.isSkinnedMesh === true) W.skinning(object)
-      for (const f of this.original.userData.tslEsqueleto || []) positionLocal.assign(f(ctx, positionLocal))
-      const nObjeto = vec3(normalLocal).toVar()
-      // mat3(m) do GLSL: as três primeiras colunas (o WGSL não converte mat4 em mat3 direto)
-      const m3 = (m) => mat3(m.element(0).xyz, m.element(1).xyz, m.element(2).xyz)
-      const nInst = instMat ? m3(instMat).mul(nObjeto) : nObjeto
-      this.nMundo.assign(normalize(m3(modelWorldMatrix).mul(nInst)))
-      if (instMat) {
-        // o que a instance() do three faz, com a matriz por atributo
-        positionLocal.assign(instMat.mul(positionLocal).xyz)
-        if (builder.hasGeometryAttribute('normal')) normalLocal.assign(W.transformNormal(normalLocal, instMat))
-        if (inst.cor) W.instanceColor.assign(inst.cor)
-      }
-      return positionLocal
-    }
+    setupPosition(builder) { return posicaoPintada(this, W, builder) }
 
     // a cor de sempre (já com cor por vértice e por cópia), depois o código extra do material, depois a pintura
     setupDiffuseColor(builder) {
@@ -255,46 +205,77 @@ function criarClasse(W) {
   }
 }
 
+// A etapa de vértice do material pintado, como função: o material PBR da chave ?pbr=1 (pbr-tsl.js) usa a mesma
+// (vento, cópias, virtual geometry, morph, esqueleto, âncora do pontilhado). mat = o material de nós; mat.original
+// = o material do WebGL.
+export function posicaoPintada(mat, W, builder) {
+  const { vec3, mat3, normalize, positionLocal, normalLocal, modelWorldMatrix, varyingProperty } = W
+  const { object } = builder
+  // three-virtual-geometry (KAN-71): a geometria não fica em atributos, é lida das listas dela na placa. O
+  // positionNode dela devolve a posição já com a cópia no mundo (o objeto fica na origem) e grava a normal local
+  // e a do mundo (vVgWorldNormal). Antes de ela montar as listas o positionNode ainda não existe
+  if (object.isVirtualMesh || object.isVirtualMeshPart) {
+    if (mat.positionNode) positionLocal.assign(mat.positionNode)
+    const nMundoVg = normalize(varyingProperty('vec3', 'vVgWorldNormal'))
+    mat.nMundo.assign(nMundoVg)
+    // código de vértice do material que lê a posição no mundo (reboco, telhas): na vg a posição já sai no mundo
+    const extraVg = mat.original.userData.tsl
+    // âncora da troca por pontilhado (render/dissolver.js): a origem da cópia
+    if (mat.original.userData.dissolver) { mat.ancora = varyingProperty('vec3', 'vAncoraD'); mat.ancora.assign(varyingProperty('vec3', 'vVgInstanceOrigin')) }
+    if (extraVg?.posicaoVg) extraVg.posicaoVg({ W, builder, mundo: positionLocal, normalMundo: nMundoVg, origem: varyingProperty('vec3', 'vVgInstanceOrigin') })
+    return positionLocal
+  }
+  const geometry = object.geometry
+  const extra = mat.original.userData.tsl
+  const inst = object.isInstancedMesh && object.instanceMatrix?.isInstancedBufferAttribute ? matrizInstancia(W, object) : null
+  const instMat = inst?.no || null
+  const ctx = { W, builder, material: mat.original, objeto: object, instancia: instMat }
+  // âncora da troca por pontilhado (render/dissolver.js): a origem da cópia (ou do objeto) no mundo
+  if (mat.original.userData.dissolver) {
+    mat.ancora = varyingProperty('vec3', 'vAncoraD')
+    const o = W.vec4(0.0, 0.0, 0.0, 1.0)
+    mat.ancora.assign((instMat ? modelWorldMatrix.mul(instMat).mul(o) : modelWorldMatrix.mul(o)).xyz)
+  }
+  // ponto em que a pintura se prende (textura em três eixos, pincelada): a posição antes do vento, para a
+  // textura andar junto com a folha que balança e não escorrer por cima dela (vento-arvores.js)
+  if (extra?.pintura) {
+    mat.pPintura = varyingProperty('vec3', 'vPMundoPintura')
+    const loc = W.vec4(extra.pintura(ctx), 1.0)
+    mat.pPintura.assign((instMat ? modelWorldMatrix.mul(instMat).mul(loc) : modelWorldMatrix.mul(loc)).xyz)
+  }
+  if (extra?.posicao) positionLocal.assign(extra.posicao(ctx))
+  if (geometry.morphAttributes.position || geometry.morphAttributes.normal || geometry.morphAttributes.color) W.morphReference(object)
+  if (object.isSkinnedMesh === true) W.skinning(object)
+  for (const f of mat.original.userData.tslEsqueleto || []) positionLocal.assign(f(ctx, positionLocal))
+  const nObjeto = vec3(normalLocal).toVar()
+  // mat3(m) do GLSL: as três primeiras colunas (o WGSL não converte mat4 em mat3 direto)
+  const m3 = (m) => mat3(m.element(0).xyz, m.element(1).xyz, m.element(2).xyz)
+  const nInst = instMat ? m3(instMat).mul(nObjeto) : nObjeto
+  mat.nMundo.assign(normalize(m3(modelWorldMatrix).mul(nInst)))
+  if (instMat) {
+    // o que a instance() do three faz, com a matriz por atributo
+    positionLocal.assign(instMat.mul(positionLocal).xyz)
+    if (builder.hasGeometryAttribute('normal')) normalLocal.assign(W.transformNormal(normalLocal, instMat))
+    if (inst.cor) W.instanceColor.assign(inst.cor)
+  }
+return positionLocal
+}
+
 // a matriz de cada cópia sempre como atributo de vértice (o caminho que o three usa para muitas cópias). Com a
 // lista em uniform (o caminho dele para poucas), cada objeto ganhava um nome de lista próprio no código do shader,
 // nenhum programa era reaproveitado e o WebGPU compilava um programa de vértice por objeto: 638 no Mac (11 s no
-// primeiro quadro) e minutos na placa NVIDIA do Linux (KAN-68, R7). Um buffer por objeto (o mesmo no desenho e na
-// sombra), reenviado quando a matriz ou a cor mudam. A conferência é antes de cada desenho do objeto
-// (OnBeforeObjectUpdate): por quadro (OnBeforeFrameUpdate, como a instance() do three 0.186) a cópia nova só ia para
-// a placa no quadro seguinte, e um segundo desenho no mesmo quadro saía com as matrizes velhas (cenários
-// copiasQueCrescem e sombrasCopias, KAN-70 T5).
-const buffersCopias = new WeakMap()
+// primeiro quadro) e minutos na placa NVIDIA do Linux (KAN-68, R7).
+// Desde a r187 (leve-f1, 30/11/2026) o three divide o shader entre blocos de cópias com o mesmo material e liga as
+// matrizes do objeto DESENHADO na hora do desenho (referenceAttribute). Até a r186 o shader era de um objeto só, e
+// este nó prendia o buffer do objeto para o qual o shader foi montado: na r187 os outros blocos desenhavam com as
+// matrizes dele, e um bloco com mais cópias que esse buffer fazia a placa recusar o quadro inteiro (tela preta de
+// 29/11, cenário copiasDeQuantidadesDiferentes). A matriz e a cor vêm da instanceMatrix e da instanceColor do
+// objeto desenhado, que o three reenvia antes de cada desenho quando mudam (cenários copiasQueCrescem e
+// sombrasCopias, KAN-70 T5).
 export function matrizInstancia(W, object) {
-  const attr = object.instanceMatrix
-  let b = buffersCopias.get(object)
-  if (!b || b.attr !== attr) {
-    b = { attr, mat: new W.InstancedInterleavedBuffer(attr.array, 16, 1), cor: null, corAttr: null }
-    buffersCopias.set(object, b)
-  }
-  if (object.instanceColor && b.corAttr !== object.instanceColor) {
-    b.corAttr = object.instanceColor
-    b.cor = new W.InstancedBufferAttribute(object.instanceColor.array, 3)
-  }
-  // os nós das colunas ficam guardados com o buffer: cada nó cria a sua vista do buffer (InterleavedBufferAttribute)
-  // uma vez só. Nó novo a cada montagem do shader criava vista nova, o three achava que o atributo era novo e não
-  // reenviava o buffer, que já existia na placa: a cópia mudada depois da primeira montagem ficava no lugar velho
-  const dinamico = attr.usage === W.DynamicDrawUsage
-  if (!b.no || b.dinamico !== dinamico) {
-    const fn = dinamico ? W.instancedDynamicBufferAttribute : W.instancedBufferAttribute
-    b.no = W.mat4(fn(b.mat, 'vec4', 16, 0), fn(b.mat, 'vec4', 16, 4), fn(b.mat, 'vec4', 16, 8), fn(b.mat, 'vec4', 16, 12))
-    b.dinamico = dinamico
-  }
-  if (b.cor && b.corNoDe !== b.cor) {
-    b.corNo = W.vec3((object.instanceColor.usage === W.DynamicDrawUsage ? W.instancedDynamicBufferAttribute : W.instancedBufferAttribute)(b.cor, 'vec3', 3, 0))
-    b.corNoDe = b.cor
-  }
-  const no = b.no
-  const cor = b.cor ? b.corNo : null
-  W.OnBeforeObjectUpdate(() => {
-    if (b.mat.version !== b.attr.version) b.mat.version = b.attr.version
-    if (b.cor && b.cor.version !== b.corAttr.version) b.cor.version = b.corAttr.version
-  })
-  return { no, cor, buf: b.mat }
+  const no = W.referenceAttribute('instanceMatrix', 'mat4')
+  const cor = object.instanceColor ? W.vec3(W.referenceAttribute('instanceColor', 'vec3')) : null
+  return { no, cor }
 }
 
 // Material do WebGPU equivalente a um material que passou por pintar() (MeshToonMaterial do three)

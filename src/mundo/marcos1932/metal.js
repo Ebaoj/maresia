@@ -195,6 +195,8 @@ export function materialMetal(hex) {
       .replace('#include <aomap_fragment>', GLSL_LUZ + '\n#include <aomap_fragment>')
   }
   m.userData.tsl = tslMetal()
+  // na chave ?pbr=1 (render/pbr-tsl.js) o ferro e o bronze são metal de verdade
+  m.userData.pbr = { metalness: 0.9, aspereza: 0.45 }
   // a borda das faixas de luz quase reta: com a pincelada do resto do jogo, o ferro curvo e cheio de calombos virava
   // camuflagem (manchas claras soltas a 5 m)
   m.userData.arcPincel = uMetal.pincel

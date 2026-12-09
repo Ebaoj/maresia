@@ -245,6 +245,9 @@ function aplicarVento(mat, cartao) {
       const k = ref(u.uArvPreenche).mul(somb)
       return { luz: albedo.mul(ref(globais.uLuzRef)).mul(corF).mul(k), gLuz: k.mul(0.3) }
     },
+    // no PBR (render/pbr-tsl.js) sem o halo pintado na borda nem a contraluz que multiplica a cor: a luz do céu vem do
+    // ambiente e a contraluz da translucidez (userData.pbr)
+    corPbr(ctx, rgb) { return rgb },
     cor({ W }, rgb) {
       const { normalize, normalWorld, positionWorld, cameraPosition, pow, clamp, abs, dot, smoothstep, float } = W
       const n = normalize(normalWorld)
@@ -272,12 +275,15 @@ function fazerMateriais(lado) {
   pintar(corpo, 'arvore-corpo')
   // casca na textura do tronco; a folhagem (aTexAlt = 1) na textura de folha, miúda
   texturizar(corpo, { topo: 'tronco', lado: 'tronco', tam: 1.4, contraste: 1.1, massa: 0.3, alt: 'folha', tamAlt: 1.1 })
+  // PBR (etapa 2): só a folhagem do corpo (aTexAlt = 1) deixa o sol passar
+  corpo.userData.pbr = { translucidez: 0.6, translucidezAlt: true }
   const cartoes = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gradienteToon(), map: atlasFolhas(), alphaTest: 0.5, side: THREE.FrontSide })
   cartoes.shadowSide = THREE.DoubleSide
   cartoes.defines = { ARV_CARTAO: '' }
   if (lado) marcarDissolver(cartoes, lado, faixasDissolver.arvores)
   aplicarVento(cartoes, true)
   pintar(cartoes, 'arvore-cartao')
+  cartoes.userData.pbr = { aspereza: 0.7, translucidez: 0.6 } // folha: menos fosca que o reboco, e o sol atravessa
   return { corpo, cartoes }
 }
 

@@ -8,6 +8,7 @@ import { linhaCosta, rioX } from './mapa.js'
 import { SAIDA_LUZ } from '../materiais.js'
 import { amostraAlvo, funcoes } from '../render/gpu/comum.js'
 import { CRISTA } from './toque.js'
+import { pbrLigado } from '../render/pbr.js'
 
 const f = (v) => v.toFixed(4) // número para o GLSL
 
@@ -90,8 +91,61 @@ void main() {
   gLuz = vec4(0.8, reflexo * 1.5 + crista * 0.8, 0.0, 1.0);
 }`
 
-// O mar em TSL, para o modo webgpu (motor F2, KAN-68): as mesmas contas de frag
-function marTsl({ W, ref }, u) {
+// O mar no PBR (docs/specs/2026-12-02-pbr-etapa2.md): MeshStandardNodeMaterial liso (fresnel, reflexo do ambiente do
+// céu e brilho do sol de verdade, do three), cor de corpo pela profundidade, espuma e crista como no pintado (foscas),
+// marolas na normal pelo mesmo ruído (somem com a distância, para não chiar). Sem as faixas chapadas, o traço de
+// brilho pintado, a luz própria nem a névoa à mão (a névoa é a da cena)
+function marPbrTsl({ W, ref }, u) {
+  const { vec2, vec3, vec4, float, max, mix, step, smoothstep, fract, sin, normalize, length, abs,
+    texture, positionWorld, cameraPosition, cameraViewMatrix } = W
+  const { ruido } = funcoes()
+  const U = {}
+  for (const k in u) if (!k.startsWith('t')) U[k] = ref(u[k])
+  const vMundo = positionWorld
+  const t = U.uTempo
+  const uv = vMundo.xz.sub(U.uMapa.xy).div(U.uMapa.z).add(0.5).div(U.uMapaTam)
+  const dentro = step(0.0, uv.x).mul(step(uv.x, 1.0)).mul(step(0.0, uv.y)).mul(step(uv.y, 1.0))
+  const alt = mix(-14.0, texture(u.tAltura.value, uv).x, dentro)
+  const prof = max(0.0, alt.negate())
+  const raso = float(1.0).sub(smoothstep(0.0, 7.0, prof))
+  let agua = mix(U.uCorFundo, U.uCorRaso, raso)
+  const rio = U.uRio.mul(step(1.0, vMundo.z.sub(U.uCostaRio))).mul(float(1.0).sub(step(60.0, abs(vMundo.x.sub(U.uRioX))))).mul(dentro)
+  agua = mix(agua, mix(U.uCorFundo, vec3(0.05, 0.42, 0.36), 0.7), rio.mul(0.75))
+  // espuma chegando na praia e colada na areia, e a crista das ondinhas de quem entrou na água (as do pintado)
+  const n = ruido(vMundo.xz.mul(0.045).add(vec2(t.mul(0.05), t.mul(0.03))))
+  const chegando = fract(prof.mul(0.55).sub(t.mul(0.25)).add(n.mul(0.4)))
+  const tracejado = step(0.38, ruido(vMundo.xz.mul(vec2(0.18, 0.5)).add(vec2(t.mul(0.1), 0.0))))
+  const espuma = step(chegando, 0.05).mul(tracejado).mul(float(1.0).sub(smoothstep(1.0, 3.2, prof))).mul(U.uOndas).mul(float(1.0).sub(rio))
+  const borda = float(1.0).sub(smoothstep(0.05, sin(t.mul(1.3).add(vMundo.x.mul(0.07))).mul(0.15).add(0.35), prof))
+  const uvO = vMundo.xz.sub(U.uOndaCentro).div(U.uOndaArea).add(0.5)
+  const dentroO = uvO.x.greaterThan(0.0).and(uvO.x.lessThan(1.0)).and(uvO.y.greaterThan(0.0)).and(uvO.y.lessThan(1.0))
+  const ondinha = dentroO.select(amostraAlvo(u.tOnda, uvO).x, float(0.0))
+  const crista = smoothstep(CRISTA.de, CRISTA.cheia, ondinha).mul(float(1.0).sub(smoothstep(CRISTA.some, CRISTA.fim, ondinha)))
+  const esp = max(max(espuma, borda.mul(dentro)), crista.mul(0.85))
+  // o corpo da água reflete pouco por difusão (o resto é o reflexo do céu); a cava da ondinha um pouco mais escura
+  const corpo = agua.mul(0.55).mul(float(1.0).sub(smoothstep(0.03, 0.14, ondinha.negate()).mul(0.18)))
+  // marolas: duas camadas do ruído andando; a inclinação vira a normal (amplitude 0,3 m), some longe e na espuma
+  const dist = length(cameraPosition.sub(vMundo))
+  const amp = U.uOndas.mul(float(1.0).sub(smoothstep(25.0, 220.0, dist))).mul(float(1.0).sub(esp)).mul(0.3)
+  const h = (p) => ruido(p.mul(0.35).add(vec2(t.mul(0.31), t.mul(0.17)))).mul(0.6).add(ruido(p.mul(1.3).sub(vec2(t.mul(0.52), t.mul(-0.11)))).mul(0.4))
+  const e = 0.08
+  const gx = h(vMundo.xz.add(vec2(e, 0.0))).sub(h(vMundo.xz.sub(vec2(e, 0.0)))).div(2 * e)
+  const gz = h(vMundo.xz.add(vec2(0.0, e))).sub(h(vMundo.xz.sub(vec2(0.0, e)))).div(2 * e)
+  const nMundo = normalize(vec3(gx.mul(amp).negate(), 1.0, gz.mul(amp).negate()))
+  const m = new W.MeshStandardNodeMaterial({ fog: true })
+  m.roughness = 0.06
+  m.metalness = 0
+  m.colorNode = mix(corpo, U.uCorEspuma, esp)
+  m.roughnessNode = mix(float(0.06), float(0.8), esp)
+  m.normalNode = normalize(cameraViewMatrix.mul(vec4(nMundo, 0.0)).xyz)
+  m.mrtNode = W.mrt({ gLuz: vec4(0.8, crista.mul(0.8), 0.0, 1.0) })
+  return m
+}
+
+// O mar em TSL, para o modo webgpu (motor F2, KAN-68): as mesmas contas de frag; no PBR, marPbrTsl
+function marTsl(ctx, u, pbr = pbrLigado()) {
+  if (pbr) return marPbrTsl(ctx, u)
+  const { W, ref } = ctx
   const { vec2, vec3, vec4, float, max, mix, step, smoothstep, fract, sin, pow, dot, normalize, reflect, length, abs,
     texture, positionWorld, cameraPosition } = W
   const { ruido } = funcoes()

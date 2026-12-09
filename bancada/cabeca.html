@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maresia · a cabeça do neto em código</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, sans-serif; background: #c4c4c6; }
+  canvas { display: block; }
+  #painel { position: fixed; top: 12px; left: 12px; background: rgba(40, 28, 40, 0.72); color: #f5ead8; padding: 10px 12px;
+    border-radius: 10px; font-size: 13px; max-width: 330px; line-height: 1.4; }
+  .linha { margin: 6px 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  button { background: #f5ead8; color: #2c1d22; border: 0; border-radius: 6px; padding: 4px 8px; font-size: 12px; cursor: pointer; }
+  #info { opacity: 0.85; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="painel">
+  <div><b>A cabeça do neto em código</b>: uma superfície escrita anel por anel, medida na folha.</div>
+  <div class="linha">Vista: <button data-vista="frente">frente</button><button data-vista="tres">3/4</button><button data-vista="perfil">perfil</button><button data-vista="costas">costas</button><button data-vista="cima">cima</button><button data-gira>girar</button></div>
+  <div class="linha"><button data-luz>girar a luz</button> <button data-malha>ver a malha</button></div>
+  <div id="info">gerando...</div>
+</div>
+<script type="module" src="./cabeca.js"></script>
+</body>
+</html>

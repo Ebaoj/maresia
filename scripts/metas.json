@@ -1,0 +1,10 @@
+{
+  "_origem": "Metas do épico leve para o M1 de 8 GB (docs/specs/2026-11-30-leve-epico.md, D1 da fase 1, aprovadas em 30/11/2026). Valem no WebGPU; no WebGL a régua mostra, mas só serve para ver se piorou.",
+  "primeiroQuadro_s": { "max": 10, "rotulo": "abrir até o primeiro quadro (s)" },
+  "heapJS_MB": { "max": 600, "rotulo": "heap de JS depois de abrir (MB)" },
+  "triangulos": { "max": 1000000, "rotulo": "triângulos por quadro", "porLugar": true },
+  "chamadas": { "max": 300, "rotulo": "chamadas de desenho por quadro", "porLugar": true },
+  "p50_ms": { "max": 17.5, "rotulo": "quadro mediano andando (ms; 60 fps = 16,7)", "porLugar": true },
+  "acima50": { "max": 0, "rotulo": "quadros acima de 50 ms em 12 s andando", "porLugar": true },
+  "errosGPU": { "max": 0, "rotulo": "erros de validação da GPU" }
+}

@@ -9,6 +9,8 @@ import * as THREE from 'three'
 import { SAIDA_LUZ } from '../materiais.js'
 import { criarAleatorio } from '../utils.js'
 import { modulo, ref, funcoes } from '../render/gpu/comum.js'
+import { globais } from '../globais.js'
+import { pbrLigado } from '../render/pbr.js'
 
 const MAX = 3000
 
@@ -64,7 +66,9 @@ function tetoPontoWebgl() {
   } catch { return 511 }
 }
 
-function particulasTsl(W, uEscalaPx) {
+// pbr (docs/specs/2026-12-02-pbr-etapa2.md): a cor do grão vezes a luz da cena (a mesma conta de luz do mar pintado:
+// ambiente + sol), para a fumaça não acender à noite nem sair apagada no tom do PBR
+export function particulasTsl(W, uEscalaPx, pbr = pbrLigado()) {
   const { Fn, vec2, vec3, vec4, float, max, min, clamp, mix, length, atan2, smoothstep, attribute, positionGeometry,
     modelViewMatrix, cameraProjectionMatrix, screenSize, varying, Discard } = W
   const { ruido } = funcoes()
@@ -88,8 +92,12 @@ function particulasTsl(W, uEscalaPx) {
     Discard(a.lessThan(0.01))
     // luz de cima: a parte de cima do grão mais clara, a de baixo na cor da sombra
     const cor = mix(attribute('aCorSombra', 'vec3'), attribute('aCorLuz', 'vec3'), smoothstep(0.25, -0.25, p.y))
-    return vec4(cor, a)
+    if (!pbr) return vec4(cor, a)
+    const sol = max(W.normalize(ref(globais.uSolDir)).y, 0.0).mul(float(1.0).sub(ref(globais.uNoite)))
+    const luz = ref(globais.uAmbiente).mul(1.6).add(ref(globais.uSolCor).mul(sol).mul(0.55))
+    return vec4(cor.mul(luz), a)
   })()
+  if (pbr) m.userData.pbrLuz = true
   m.mrtNode = W.mrt({ gLuz: vec4(0.9, 0.0, 0.0, a) })
   return m
 }

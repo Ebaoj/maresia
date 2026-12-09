@@ -7,7 +7,8 @@
 //   (window.__faltaPortar), que a suíte e a foto justa leem.
 
 import * as THREE from 'three'
-import { materialArcane, copiarPropriedades, matrizInstancia } from './arcane-tsl.js'
+import { copiarPropriedades, matrizInstancia } from './arcane-tsl.js'
+import { materialDoPintado } from './pbr-tsl.js'
 import { usarModulo, ref } from './gpu/comum.js'
 import { instalarFaixasUnicas } from './gpu/faixas-uniform.js'
 import { instalarFiltroWebgl } from './filtro-sombra.js'
@@ -17,8 +18,20 @@ import { geracaoTexturas } from '../globais.js'
 let W = null // o módulo three/webgpu, no modo webgpu
 let renderizador = null
 
+// WebGPU como padrão (01/12/2026): o jogo pede o WebGPU, mas navegador sem ele (sem navigator.gpu, sem adaptador ou
+// com o pedido falhando) cai no WebGL em vez de abrir em tela preta. A escolha não volta para o cfg: o painel salvo
+// não grava 'webgl' por causa de um navegador sem WebGPU.
+export async function escolherRenderizador(pedido, gpu = globalThis.navigator?.gpu) {
+  if (pedido !== 'webgpu') return 'webgl'
+  try {
+    if (gpu && await gpu.requestAdapter()) return 'webgpu'
+  } catch { /* sem driver ou bloqueado: WebGL */ }
+  console.warn('WebGPU indisponível neste navegador: o jogo abre no WebGL')
+  return 'webgl'
+}
+
 export async function criarRenderizador(cfg, canvas) {
-  if (cfg.desempenho.renderizador === 'webgpu') {
+  if (await escolherRenderizador(cfg.desempenho.renderizador) === 'webgpu') {
     // o three/webgpu do 0.170 é um pacote separado do three (outra cópia do núcleo); a cena continua
     // sendo do three, e o renderizador lê os objetos pelas marcas (isMesh, isTexture...)
     // desde a r171 as funções do TSL (Fn, vec3, uniform...) vêm de three/tsl e não mais de three/webgpu: o resto do
@@ -33,7 +46,7 @@ export async function criarRenderizador(cfg, canvas) {
     // registrar as classes de luz do three, nenhuma luz da cena era achada e tudo saía preto
     for (const [no, classe] of [[W.DirectionalLightNode, THREE.DirectionalLight], [W.HemisphereLightNode, THREE.HemisphereLight],
       [W.AmbientLightNode, THREE.AmbientLight], [W.PointLightNode, THREE.PointLight], [W.SpotLightNode, THREE.SpotLight],
-      [W.RectAreaLightNode, THREE.RectAreaLight], [W.LightProbeNode, THREE.LightProbe]]) renderer.library.addLight(no, classe)
+      [W.RectAreaLightNode, THREE.RectAreaLight], [W.LightProbeNode, THREE.LightProbe]]) classe.registerNode(no)
     await renderer.init()
     // Matrizes das cópias sempre como atributo de vértice: com elas numa lista em uniform (o que o three faz quando
     // cabem no limite de 64 KB), cada objeto ganhava um nome de lista próprio no código do shader, nenhum programa
@@ -128,10 +141,10 @@ function prepararObjetoAoDesenhar(renderer) {
 // ambiente. Nada mudou: NONE (ou SHARED, no primeiro objeto de cada material em cada passe, que roda o updateBefore e
 // atualiza os uniforms compartilhados: sol, paleta, sombra). Mudou: FULL, como antes. O que o equals() não vê é o que
 // elegivel() recusa: o objeto cai no needsRefresh original.
-// Bloco de cópias (InstancedMesh) tem shader e observador próprios (a chave do RenderObject leva o uuid do objeto,
-// three.webgpu.js:31301-31304), então ele é sempre o primeiro do observador dele e devolve SHARED todo quadro: roda o
-// updateBefore, o updateForRender e os uniforms compartilhados (que são uma cópia por shader), e economiza a
-// geometries.updateForRender e o grupo de uniforms do objeto (comparar e regravar). NONE fica para quem divide shader.
+// Bloco de cópias (InstancedMesh): até a r186 tinha shader e observador próprios (a chave do RenderObject levava o uuid
+// do objeto) e era sempre o primeiro do observador dele (SHARED todo quadro). Desde a r187 os blocos com o mesmo
+// material dividem o shader (leve-f1) e entram na regra de quem divide shader: o primeiro de cada passe SHARED, os
+// outros NONE quando nada mudou.
 // Limites: textura amostrada por nó que não seja propriedade do material (tLampioes, texturas do terreno) não é
 // observada; se alguma for regravada em jogo (needsUpdate), a subida só acontece quando um objeto não parado do mesmo
 // shader passar por FULL. As do jogo para parados são montadas uma vez antes do primeiro desenho.
@@ -184,8 +197,9 @@ function aceitaNo(no, lista, { material, objeto, conhecidos, propriedades }) {
   // luzes e sombras: cobertas por getLights/equals (mapa e tamanho do mapa de sombra); os uniforms delas são do renderGroup
   if (no.isAnalyticLightNode === true || no.isShadowBaseNode === true || no.isShadowNode === true || tipoDoNo(no) === 'LightsNode') return true
   const tipo = tipoDoNo(no)
-  // o OnBeforeObjectUpdate de matrizInstancia (arcane-tsl.js) só alinha a versão do buffer de cópias com a da
-  // instanceMatrix/instanceColor, e a versão dessas o equals() confere: mudou, FULL, e o updateBefore roda.
+  // evento antes de cada objeto em bloco de cópias (até a r186, o de matrizInstancia, arcane-tsl.js, que alinhava a
+  // versão do buffer de cópias com a da instanceMatrix/instanceColor): a versão dessas o equals() confere: mudou,
+  // FULL, e o updateBefore roda.
   if (tipo === 'EventNode') {
     return lista === 'before' && no.eventType === 'beforeObject' && objeto.isInstancedMesh === true
   }
@@ -272,6 +286,12 @@ const pergunta = {
   iguais: () => {
     const { obs, ro, nf } = pergunta
     try {
+      // r187: antes do atalho dos parados o three confere troca do alvo de saída e buffer descartado (FULL nos dois)
+      const dados = obs.getRenderObjectData(ro)
+      const alvo = obs.getOutputTarget(nf.renderer)
+      if (dados.outputTarget !== alvo) { dados.outputTarget = alvo; return false }
+      const attrs = ro._geometries.attributes
+      if (dados.attributesDisposeVersion !== attrs.disposeVersion && obs.hasDisposedAttributes(ro, dados)) return false
       return obs.equals(ro, obs.getLights(ro.lightsNode, nf.renderId), nf.renderId)
     } catch (e) { // estado do observador que não bate com o objeto (luz que ganhou ou perdeu sombra): volta ao FULL de sempre
       if (estatisticas.erros++ === 0) console.warn('Observador de parados: equals() falhou, o objeto segue em refresh total.', e)
@@ -353,7 +373,8 @@ function criarVersao(m, o) {
     // código somado depois do pintar (roupa e pano do jogador) precisa da sua versão em tslEsqueleto
     const somado = m.onBeforeCompile !== m.userData.obcPintar
     if (somado && !(m.userData.tslEsqueleto?.length)) anotar('código somado depois do pintar() sem TSL', onde)
-    nm = materialArcane(m)
+    // o MaterialPintado de sempre; com a chave ?pbr=1, o material PBR (pbr-tsl.js)
+    nm = materialDoPintado(m)
     convertidos.add(m.customProgramCacheKey ? m.customProgramCacheKey() : onde)
   } else if (m.userData.luzFixa) {
     if (m.userData.extraGlsl && !tsl) anotar(`código extra no luzFixa() sem TSL (${m.type})`, onde)

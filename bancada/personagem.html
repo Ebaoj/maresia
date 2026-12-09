@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maresia · o neto escrito em código</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, sans-serif; }
+  body { background: linear-gradient(#b9a6cf 0%, #f0b98d 55%, #f6dcb3 100%); }
+  body.meio-dia { background: linear-gradient(#9cc4dc 0%, #e8e3cf 60%, #efe2c4 100%); }
+  canvas { display: block; }
+  #painel { position: fixed; top: 12px; left: 12px; background: rgba(40, 28, 40, 0.72); color: #f5ead8; padding: 10px 12px;
+    border-radius: 10px; font-size: 13px; max-width: 330px; line-height: 1.4; }
+  #painel b { color: #ffd8a0; }
+  .linha { margin: 6px 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  button { background: #f5ead8; color: #2c1d22; border: 0; border-radius: 6px; padding: 4px 8px; font-size: 12px; cursor: pointer; }
+  button.ativo { background: #ffb36b; }
+  #info { opacity: 0.85; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="painel">
+  <div><b>O neto escrito em código</b>: 40 volumes em números viram uma malha com esqueleto, aqui no navegador.</div>
+  <div class="linha">Vista: <button data-vista="frente">frente</button><button data-vista="tres">3/4</button><button data-vista="lado">lado</button><button data-vista="costas">costas</button><button data-vista="rosto">rosto</button><button data-gira>girar</button></div>
+  <div class="linha">Pose: <button data-pose="parado">parado</button><button data-pose="andar">andando</button><button data-pose="dobrar">dobrar braço e perna</button></div>
+  <div class="linha">Luz: <button data-hora="tarde">fim de tarde</button><button data-hora="dia">meio-dia</button> <button data-malha>ver a malha</button></div>
+  <div id="info">gerando...</div>
+</div>
+<script type="module" src="./personagem.js"></script>
+</body>
+</html>

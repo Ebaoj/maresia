@@ -67,9 +67,11 @@ import { atualizarLodArvores } from './mundo/lod-arvores.js'
 import { CameraTerceiraPessoa } from './jogador/camera.js'
 import { criarInteracoes } from './jogador/interacoes.js'
 import { carregarAvo } from './jogador/avo.js'
+import { carregarNetoTripo } from './jogador/neto-tripo.js'
 import { Aranhaverso } from './pos/aranhaverso.js'
 import { AranhaversoGpu } from './pos/aranhaverso-gpu.js'
 import { ResolucaoDinamica } from './render/resolucao-dinamica.js'
+import { modoAmpliar, pixelRatioTela } from './render/ampliar.js'
 import { GovernadorQualidade, aplicarDegrau, Transicao } from './render/governador.js'
 import { criarCustoQuadro } from './render/custo-quadro.js'
 import { instalarSombraLeve, procurarSombraLeve } from './render/simplificar.js'
@@ -79,6 +81,9 @@ import { criarHud } from './ui/hud.js'
 import { criarPainel } from './ui/painel.js'
 import { criarSom } from './audio.js'
 import { marcar as marcarEvento } from './debug/marcas.js'
+import { lerChavePbr, ligarPbr, pbrLigado, precarregarPbr } from './render/pbr.js'
+import { sincronizarPbr } from './render/pbr-tsl.js'
+import { AmbientePbr } from './render/ambiente-pbr.js'
 
 const cfg = carregarConfig()
 definirTonsLuz(cfg.estilo.visual === 'arcane' ? 'liso' : cfg.estilo.tonsLuz) // antes de qualquer material ser criado (Arcane: as faixas são do pintor de luz)
@@ -113,6 +118,10 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms))
 async function iniciar() {
   await esperar(50) // deixa a capa de carregamento aparecer antes do trabalho pesado
   ;({ renderer, webgpu } = await criarRenderizador(cfg, canvas))
+  // chave de teste ?pbr=1 (render/pbr.js): visual realista, só no WebGPU e só nesta abertura (no WebGL é ignorada)
+  ligarPbr(webgpu && lerChavePbr())
+  if (lerChavePbr() && !webgpu) console.warn('o PBR só vale no WebGPU: no WebGL o jogo abre pintado')
+  const texturasPbr = pbrLigado() ? precarregarPbr() : null // as 9 realistas, prontas antes do primeiro quadro
   ligarMotorPlaca(webgpu && cfg.desempenho.motorPlaca) // antes de criar o mundo: instanciarEmBlocos consulta
 
   const tempos = {}
@@ -128,6 +137,7 @@ async function iniciar() {
   marcar('terreno')
   const { mapaAltura } = terreno
   const ceu = criarCeu(cena, cfg)
+  const ambientePbr = pbrLigado() ? new AmbientePbr(renderer, cena, moduloWebgpu()) : null // luz de céu de verdade no PBR
   // sombra de perto (21/10/2026): mapa pequeno e denso em volta do jogador, misturado ao do sol (render/sombra-perto.js)
   const sombraPerto = new SombraPerto({ cena, sol: ceu.sol, cfg, W: webgpu ? moduloWebgpu() : null })
   const toque = criarToque(renderer, mapaAltura, cfg)
@@ -234,6 +244,18 @@ async function iniciar() {
       if (window.maresia) window.maresia.avo2 = a
     }).catch((e) => console.error('Avô do Tripo:', e)))
   }
+  // o neto do Tripo para julgar no jogo (?netoTripo=pbr|toon|ambos), parado na frente de onde o jogo começa
+  const netoTripo = new URLSearchParams(location.search).get('netoTripo')
+  if (netoTripo) {
+    const modos = netoTripo === 'ambos' ? ['pbr', 'toon'] : [netoTripo]
+    modos.forEach((modo, i) => carregamentos.push(carregarNetoTripo(modo).then((n) => {
+      if (!n) return
+      const x = inicio.x + 2.2, z = inicio.z - 0.6 + i * 1.2
+      n.position.set(x, alturaChao(x, z), z)
+      n.rotation.y = -Math.PI / 2 // de frente para o jogador
+      cena.add(n)
+    }).catch((e) => console.error('Neto do Tripo:', e))))
+  }
   const cam = new CameraTerceiraPessoa(camera, canvas, cfg, yawCamInicio)
   const interacoes = criarInteracoes({ jogador, fisica, lugares, camera })
   // partículas (visual Arcane): fumaça dos fogareiros, poeira, borrifo da arrebentação, pó no ar
@@ -314,12 +336,17 @@ async function iniciar() {
   if (governador) aplicarDegrau(cfg, governador, baseGovernador)
   const tetoGovernador = () => (governador ? governador.capPixel() : Infinity)
   let resolucao = 0
+  let ampliando = null
   function redimensionar() {
     resolucao = Math.min(escalaAtual(), tetoPixel(cfg), tetoGovernador())
-    renderer.setPixelRatio(resolucao)
+    // ampliar com qualidade (01/12/2026, render/ampliar.js): no WebGPU, abaixo de 1 a tela fica cheia, a cena e o pós
+    // desenham pequenos e o FSR 1 amplia; no WebGL (ou no modo bilinear) a tela é que fica pequena e o navegador estica
+    ampliando = modoAmpliar(cfg, webgpu, resolucao)
+    renderer.setPixelRatio(pixelRatioTela(ampliando, resolucao))
     renderer.setSize(innerWidth, innerHeight, false)
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
+    pos.modoAmpliar = ampliando
     pos.tamanho(innerWidth, innerHeight, resolucao)
   }
   redimensionar()
@@ -373,6 +400,7 @@ async function iniciar() {
     frenteCam.normalize()
     centroSombra.copy(jogador.pos).addScaledVector(frenteCam, 30)
     const paleta = ceu.atualizar(cfg.tempo.hora, centroSombra, dt, cfg)
+    if (ambientePbr) { sincronizarPbr(cfg); ambientePbr.atualizar(paleta, cfg.tempo.hora, cfg) }
     centroPerto.copy(jogador.pos).addScaledVector(frenteCam, cfg.mundo.sombraPertoAFrente ?? 8)
     sombraPerto.atualizar(ceu.dirContinua, centroPerto)
     horizonte.atualizar(paleta)
@@ -481,6 +509,7 @@ async function iniciar() {
   // motor guiado pela placa (KAN-72): ainda na capa de carregamento, as malhas da vg e os programas dela ficam
   // prontos (sem isso as árvores apareciam de 2 a 4 s depois do resto); materiais já na versão do WebGPU antes
   // (o compileAsync da vg monta listas de desenho e precisa das matrizes do mundo já calculadas)
+  if (texturasPbr) await texturasPbr // antes de qualquer shader do WebGPU usar as texturas realistas
   if (webgpu) { prepararCenaWebgpu(cena); cena.updateMatrixWorld(); await prepararMotorPlaca(renderer, cena, camera) }
 
   const contadorFps = criarContadorFps(cfg, () => (governador && governador.degrau > 0 ? governador.nome : ''))
@@ -513,7 +542,8 @@ async function iniciar() {
       }
       if (transicaoGovernador.ativa) transicaoGovernador.avancar(cfg, real)
     }
-    if (!tamanhoTravado && Math.min(escalaAtual(), tetoPixel(cfg), tetoGovernador()) !== resolucao) {
+    const resolucaoQuer = Math.min(escalaAtual(), tetoPixel(cfg), tetoGovernador())
+    if (!tamanhoTravado && (resolucaoQuer !== resolucao || modoAmpliar(cfg, webgpu, resolucaoQuer) !== ampliando)) {
       const t0r = performance.now()
       redimensionar() // realoca os alvos do pós
       tele?.marcar('resolucao', performance.now() - t0r)
@@ -550,10 +580,12 @@ async function iniciar() {
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
+    pos.modoAmpliar = null // a foto justa desenha em tamanho cheio, sem ampliar
     pos.tamanho(w, h, 1)
   }
   window.maresia = { ferrovia: () => ferrovia, cfg, jogador, cena, renderer, cam, estatistica, pos, cacheSombra, sombraPerto, irPara, teclas, passo, controle, canvas, governador, telemetria: tele, pixelRatio: () => renderer.getPixelRatio(), toque, areia, fisica, interacoes, grama, lugares, particulas, fogareiros: FOGAREIROS, tamanhoFixo, resolucaoDinamica: dinamica, webgpu, atores: () => atores, pronto: Promise.allSettled(carregamentos), predios, quadras, recusa: RECUSA, frente, vida1932, pessoas, ocupacao1932: ocup1932, urubu, marcos1932,
     // para os testes: o módulo three/webgpu e a troca de materiais que o jogo usa (a mesma instância do módulo)
+    pbr: pbrLigado(), // a chave ?pbr=1 ligada nesta abertura
     gpu: webgpu ? { W: moduloWebgpu(), preparar: prepararCenaWebgpu } : null }
   if (import.meta.env.DEV) import('./debug/gravador.js').then((g) => g.instalar(window.maresia))
   if (import.meta.env.DEV) import('./debug/medidor.js').then((g) => g.instalar(window.maresia))

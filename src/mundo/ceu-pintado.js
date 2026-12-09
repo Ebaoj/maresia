@@ -8,6 +8,7 @@
 import * as THREE from 'three'
 import { SAIDA_LUZ } from '../materiais.js'
 import { GLSL_CUMULOS, GLSL_CUMULOS_PINTAR, tslCumulos } from './ceu-cumulos.js'
+import { pbrLigado, uPbrTom, tslTomAcesInverso } from '../render/pbr.js'
 
 export const vertCeu = /* glsl */ `
 varying vec3 vDir;
@@ -139,7 +140,9 @@ ${GLSL_CUMULOS_PINTAR}
 }`
 
 // O céu em TSL, para o modo webgpu (motor F2, KAN-68): as mesmas contas de vertCeu e fragCeu
-export function ceuTsl({ W, ref }, u) {
+// pbr (docs/specs/2026-12-02-pbr-etapa2.md): sem pincelada, risco e grão (os bancos de cúmulo ficam), e a cor final
+// pelo inverso do ACES da exposição do painel: o céu sai na tela com a cor da paleta, como no pintado
+export function ceuTsl({ W, ref }, u, pbr = pbrLigado()) {
   const { Fn, vec2, vec3, vec4, float, max, pow, mix, clamp, dot, normalize, smoothstep, sin, floor, fract, step, atan2,
     positionLocal, cameraProjectionMatrix, modelViewMatrix, varying } = W
   const U = {}
@@ -178,25 +181,28 @@ export function ceuTsl({ W, ref }, u) {
       const expoente = mix(float(0.55), float(0.42), U.uArcPintado)
       // (sertão: o azul fundo só no alto; uCeuRampa = altura em que ele chega)
       const tBase = mix(pow(y, expoente), pow(smoothstep(0.0, U.uCeuRampa, y), U.uCeuRampa.mul(0.6).add(0.6)), U.uArcPintado)
-      const t = clamp(tBase.add(traco.sub(0.5).mul(mix(float(0.42), float(0.16), U.uArcPintado)).mul(U.uArcCeu)), 0.0, 1.0)
+      // (o PBR não tem a pincelada da tinta: nem o traço, nem a temperatura, nem os riscos e o grão; fora do shader)
+      const t = pbr ? clamp(tBase, 0.0, 1.0) : clamp(tBase.add(traco.sub(0.5).mul(mix(float(0.42), float(0.16), U.uArcPintado)).mul(U.uArcCeu)), 0.0, 1.0)
       // três paradas (3b): horizonte, meio claro e alto (duas davam cinza barrento no meio)
       cor.assign(mix(mix(U.uHor, U.uMeio, clamp(t.mul(2.0), 0.0, 1.0)), U.uTopo, clamp(t.mul(2.0).sub(1.0), 0.0, 1.0)))
       // uma faixa quente rente ao horizonte: o maresia de Fortaleza
       const baixo = smoothstep(0.0, 0.08, y).oneMinus().mul(U.uArcPintado)
       // (meio-dia de agosto, uAzul: o céu limpo da estação seca não tem essa faixa)
       cor.assign(mix(cor, mix(U.uHor, U.uSolCor, 0.3), baixo.mul(0.45).mul(float(1.0).sub(U.uNoite)).mul(float(1.0).sub(U.uAzul))))
-      const tempT = vn(vec2(az.mul(0.8), yP.mul(6.0)).add(21.0)).sub(0.5).mul(0.16).mul(U.uArcCeu)
-      cor.mulAssign(vec3(float(1.0).add(tempT), 1.0, float(1.0).sub(tempT)))
-      // RISCOS DE PINCEL SECO (item 5): pinceladas diagonais longas e grão fino preso ao céu
-      const diagU = az.mul(2.2).add(yP.mul(7.0))
-      const diagV = yP.mul(7.0).sub(az.mul(2.2))
-      const risco = vn(vec2(diagU.mul(0.7), diagV.mul(11.0)).add(51.0))
-      const riscoClaro = smoothstep(0.72, 0.86, vn(vec2(diagU.mul(1.3), diagV.mul(26.0)).add(61.0)))
-      // (meio-dia de agosto: o céu limpo tem bem menos risco de pincel)
-      const limpo = float(1.0).sub(U.uAzul.mul(0.65))
-      cor.mulAssign(float(1.0).add(risco.sub(0.5).mul(0.14).mul(U.uArcCeuPincel).mul(limpo)))
-      cor.assign(mix(cor, mix(U.uMeio, vec3(1.0), 0.3), riscoClaro.mul(0.16).mul(U.uArcCeuPincel).mul(float(1.0).sub(U.uNoite)).mul(smoothstep(0.05, 0.3, y)).mul(limpo)))
-      cor.mulAssign(float(1.0).add(hash(floor(d.mul(700.0))).sub(0.5).mul(0.06).mul(U.uArcCeuPincel)))
+      if (!pbr) {
+        const tempT = vn(vec2(az.mul(0.8), yP.mul(6.0)).add(21.0)).sub(0.5).mul(0.16).mul(U.uArcCeu)
+        cor.mulAssign(vec3(float(1.0).add(tempT), 1.0, float(1.0).sub(tempT)))
+        // RISCOS DE PINCEL SECO (item 5): pinceladas diagonais longas e grão fino preso ao céu
+        const diagU = az.mul(2.2).add(yP.mul(7.0))
+        const diagV = yP.mul(7.0).sub(az.mul(2.2))
+        const risco = vn(vec2(diagU.mul(0.7), diagV.mul(11.0)).add(51.0))
+        const riscoClaro = smoothstep(0.72, 0.86, vn(vec2(diagU.mul(1.3), diagV.mul(26.0)).add(61.0)))
+        // (meio-dia de agosto: o céu limpo tem bem menos risco de pincel)
+        const limpo = float(1.0).sub(U.uAzul.mul(0.65))
+        cor.mulAssign(float(1.0).add(risco.sub(0.5).mul(0.14).mul(U.uArcCeuPincel).mul(limpo)))
+        cor.assign(mix(cor, mix(U.uMeio, vec3(1.0), 0.3), riscoClaro.mul(0.16).mul(U.uArcCeuPincel).mul(float(1.0).sub(U.uNoite)).mul(smoothstep(0.05, 0.3, y)).mul(limpo)))
+        cor.mulAssign(float(1.0).add(hash(floor(d.mul(700.0))).sub(0.5).mul(0.06).mul(U.uArcCeuPincel)))
+      }
       const sA = dot(d, normalize(U.uSolDir))
       // o quente em volta do sol: no céu pintado só perto dele
       const lavaSol = mix(smoothstep(0.55, 1.0, sA).mul(0.38), smoothstep(0.78, 1.0, sA).mul(0.28), U.uArcPintado)
@@ -254,8 +260,11 @@ export function ceuTsl({ W, ref }, u) {
     const pisca = sin(U.uTempo.mul(3.0).add(hash(g.add(3.0)).mul(30.0))).mul(0.4).add(0.6)
     cor.addAssign(vec3(1.0, 0.95, 0.85).mul(estrela).mul(pisca).mul(U.uNoite))
     // abaixo do horizonte: cor do horizonte (o mar cobre)
-    return d.y.lessThan(0.0).select(U.uHor, cor)
+    const final = d.y.lessThan(0.0).select(U.uHor, cor)
+    if (!pbr) return final
+    return mix(final, tslTomAcesInverso(W, final, ref(uPbrTom.exposicao)), ref(uPbrTom.ceuInverso))
   })()
+  if (pbr) m.userData.ceuPbr = true
   m.mrtNode = W.mrt({ gLuz: vec4(1.0, 0.0, 0.0, 1.0) })
   return m
 }

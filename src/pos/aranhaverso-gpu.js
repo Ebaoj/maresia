@@ -16,6 +16,8 @@ import { fatorGradacaoTsl } from './gradacao-final.js'
 import { ProfundidadeGpu } from './profundidade-gpu.js'
 import { EstabilizarGpu } from './estabilizar-gpu.js'
 import { SmaaGpu } from './smaa-gpu.js'
+import { AmpliarGpu } from './ampliar-gpu.js'
+import { pbrLigado, passosPbr } from '../render/pbr.js'
 
 export class AranhaversoGpu {
   constructor(renderer, cena, camera, cfg, globais) {
@@ -87,7 +89,19 @@ export class AranhaversoGpu {
     this.estab = new EstabilizarGpu(W, b.uEstab, (no) => this.material(no), T.prof, uvGL)
     // antisserrilhado (smaa-gpu.js): o mesmo lugar da cadeia que no WebGL
     this.smaa = new SmaaGpu(W, (no) => this.material(no), uvGL)
+    // ampliar com qualidade (ampliar-gpu.js): com menos pixels que a tela, a tela final sai pequena e o FSR 1 amplia;
+    // main.js escolhe o modo (render/ampliar.js) e põe em this.modoAmpliar
+    this.ampliar = new AmpliarGpu(W, (no) => this.material(no))
+    this.modoAmpliar = null
     this.quad = new W.QuadMesh()
+    // chave ?pbr=1 (render/pbr.js): a cena e só o tom, sem o filtro de quadrinho (desenharPbr)
+    this.pbr = pbrLigado()
+    if (this.pbr) {
+      this.fonteTom = { value: this.rtCor.textures[0] }
+      this.uExposicao = W.uniform(1)
+      this.uTom = W.uniform(0) // 0 AgX, 1 ACES, 2 neutro
+      this.matTom = this.material(fragTomPbr(W, this.fonteTom, this.uExposicao, this.uTom, uvGL))
+    }
   }
 
   material(no) {
@@ -116,6 +130,7 @@ export class AranhaversoGpu {
     this.dof.tamanho(w, h)
     this.estab.tamanho(w, h)
     this.smaa.tamanho(w, h)
+    this.ampliar.tamanho(w, h)
     this.base.rtPinturaAlvo = this.rtPintura // o tamanho (cheio ou meio) sai em atualizar() da base
     this.base.meiaPintura = null
     const tb = this.base.tamBrilho
@@ -138,6 +153,7 @@ export class AranhaversoGpu {
 
   // só desenha, sem avançar nada (o pré-aquecimento do WebGPU desenha uma vez a mais no primeiro quadro, KAN-70)
   desenhar() {
+    if (this.pbr) { this.desenharPbr(); return }
     const b = this.base
     const e = this.cfg.estilo
     const r = this.renderer
@@ -193,10 +209,62 @@ export class AranhaversoGpu {
     const tom = r.toneMapping
     r.outputColorSpace = THREE.LinearSRGBColorSpace
     r.toneMapping = THREE.NoToneMapping
-    this.passo(this.matTela, null)
+    // ampliando (ampliar-gpu.js), a tela final vai para o alvo pequeno e o FSR 1 leva à tela cheia, sem conversão de cor
+    const pequeno = this.ampliar.alvo(this.modoAmpliar)
+    this.passo(this.matTela, pequeno)
+    if (pequeno) this.ampliar.desenhar(this, this.modoAmpliar)
     r.outputColorSpace = espaco
     r.toneMapping = tom
   }
+
+  // Chave ?pbr=1: a cena (com o mesmo MRT), o que só tira pisca e serrilhado (estabilização, SMAA) e o tom: exposição,
+  // tone mapping e sRGB. Sem filtro de quadrinho, pincelada, contorno, grão, gradação, névoa pintada, brilho, oclusão
+  // nem profundidade de campo (passosPbr, render/pbr.js)
+  desenharPbr() {
+    const b = this.base
+    const e = this.cfg.estilo
+    const r = this.renderer
+    let fonte = this.rtCor.textures[0]
+    for (const passo of passosPbr(e, b)) {
+      if (passo === 'cena') {
+        r.setRenderTarget(this.rtCor)
+        r.setMRT(this.mrtCena)
+        r.setClearColor(this.corFundo, 1)
+        r.render(this.cena, this.camera)
+        r.setMRT(null)
+      } else if (passo === 'estabilizar') fonte = this.estab.desenhar(this, fonte)
+      else if (passo === 'smaa') fonte = this.smaa.desenhar(this, fonte)
+      else if (passo === 'tom') {
+        this.fonteTom.value = fonte
+        this.uExposicao.value = e.pbrExposicao ?? 1
+        this.uTom.value = { agx: 0, aces: 1, neutro: 2 }[e.pbrTom] ?? 0
+        const espaco = r.outputColorSpace
+        const tom = r.toneMapping
+        r.outputColorSpace = THREE.LinearSRGBColorSpace
+        r.toneMapping = THREE.NoToneMapping
+        const pequeno = this.ampliar.alvo(this.modoAmpliar)
+        this.passo(this.matTom, pequeno)
+        if (pequeno) this.ampliar.desenhar(this, this.modoAmpliar)
+        r.outputColorSpace = espaco
+        r.toneMapping = tom
+      }
+    }
+  }
+}
+
+// o tom do PBR: exposição, tone mapping (AgX, ACES ou neutro, os do three) e a curva do sRGB, como o passe da tela do
+// filtro (que entrega a cor final em sRGB, com o three sem converter de novo)
+export function fragTomPbr(W, fonte, uExposicao, uTom, uvGL) {
+  const { Fn, vec3, vec4, clamp, mix, pow, step, agxToneMapping, acesFilmicToneMapping, neutralToneMapping } = W
+  return Fn(() => {
+    const c = amostraAlvo(fonte, uvGL).rgb.max(0.0)
+    const um = W.float(1.0)
+    const t = uTom.lessThan(0.5).select(agxToneMapping(c, uExposicao),
+      uTom.lessThan(1.5).select(acesFilmicToneMapping(c, uExposicao), neutralToneMapping(c, uExposicao)))
+    const s = clamp(t, 0.0, um)
+    const srgb = mix(s.mul(12.92), pow(s, vec3(1.0 / 2.4)).mul(1.055).sub(0.055), step(0.0031308, s))
+    return vec4(srgb, 1.0)
+  })()
 }
 
 // posição em espaço de vista a partir da profundidade (q na coordenada do WebGL)

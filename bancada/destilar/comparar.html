@@ -1,0 +1,60 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>destilar: Tripo x nosso</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#c4c4c6}</style></head><body>
+<script type="module">
+// A mesma câmera para o Tripo (régua) e para a nossa cabeça em código (?forma=tripo). 02/12/2026.
+// ?quem=tripo|nosso  ?vista=frente|tres|perfil|cima|costas  ?mat=normal (a mesma tinta de normais nos dois, para a
+// diferença de forma)  ?careca=1 (sem o nosso cabelo)  ?grade=1 (régua de 1 cm)  ?larg=600
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { TRIPO } from '../cabeca-forma-tripo.js'
+import { cabeca, orelha, pescoco, cabelo, U, VERT, fazerFRAG, fazerFRAGH, VERTCAB } from '../cabeca-malha.js'
+const P = new URLSearchParams(location.search)
+const L = Number(P.get('larg') || 600), A = Math.round(L * 1.1)
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+r.setSize(L, A); r.setClearColor(0xc4c4c6); document.body.appendChild(r.domElement)
+const cena = new THREE.Scene()
+const normal = P.get('mat') === 'normal'
+const matN = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide })
+  // ?mat=normal: as normais, sem o cabelo (o fragmento cuja cor base é cabelo, luminância < 0,3, como em
+  // tripo-cabeca.mjs, some), para comparar só a pele com a nossa careca
+  window.__matNT = (mapa) => new THREE.ShaderMaterial({ uniforms: { mapa: { value: mapa }, usa: { value: mapa ? 1 : 0 } }, side: THREE.DoubleSide, clipping: true,
+    vertexShader: `#include <clipping_planes_pars_vertex>
+varying vec3 vN; varying vec2 vUv; void main() { vN = normalize(normalMatrix * normal); vUv = uv; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;
+#include <clipping_planes_vertex>
+}`,
+    fragmentShader: `#include <clipping_planes_pars_fragment>
+uniform sampler2D mapa; uniform float usa; varying vec3 vN; varying vec2 vUv; void main() {
+#include <clipping_planes_fragment>
+if (usa > 0.5) { vec3 c = texture2D(mapa, vUv).rgb; if (dot(c, vec3(0.299, 0.587, 0.114)) < 0.3) discard; } vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; gl_FragColor = vec4(n * 0.5 + 0.5, 1.0); }` })
+const ref = await (await fetch('../ref/destilar-referencial.json')).json()
+const corte = new THREE.Plane(new THREE.Vector3(0, 1, 0), -ref.corte) // mostra só h > corte
+r.localClippingEnabled = true
+if (P.get('quem') === 'tripo') {
+  cena.add(new THREE.HemisphereLight(0xffffff, 0x886655, 1.2)); const s = new THREE.DirectionalLight(0xffffff, 2); s.position.set(1, 2, 2); cena.add(s)
+  const g = await new GLTFLoader().loadAsync(P.get('arq') || '../ref/tripo-u10.glb')
+  const grupo = new THREE.Group(); grupo.add(g.scene)
+  g.scene.scale.setScalar(ref.escala); g.scene.position.set(-ref.desvio[0], -ref.desvio[1], -ref.desvio[2])
+  g.scene.traverse((o) => { if (o.isMesh) { if (normal) { const m = o.material.map; m.colorSpace = THREE.NoColorSpace; o.material = window.__matNT(m) } o.material.clippingPlanes = [corte]; o.material.side = THREE.DoubleSide } })
+  cena.add(grupo)
+} else {
+  const F = TRIPO
+  const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: fazerFRAG(F), clipping: true })
+  const matO = new THREE.ShaderMaterial({ uniforms: { ...U, uOrelha: { value: 1 }, uRosto: { value: 0 } }, vertexShader: VERT, fragmentShader: fazerFRAG(F), side: THREE.DoubleSide })
+  const matP = new THREE.ShaderMaterial({ uniforms: { ...U, uPescoco: { value: 1 }, uRosto: { value: 0 } }, vertexShader: VERT, fragmentShader: fazerFRAG(F) })
+  const partes = [[cabeca(160, 210, F), mat], [orelha(1, 48, 18, F), matO], [orelha(-1, 48, 18, F), matO], [pescoco(F), matP]]
+  if (!P.get('careca')) { try { const g = await cabelo(new URL('../ref/cabelo-tripo.json', import.meta.url)); partes.push([g, new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERTCAB, fragmentShader: fazerFRAGH(F.CORES.cabelo) })]) } catch (e) { console.log('sem cabelo', e) } }
+  for (const [g, m] of partes) { const mm = normal ? window.__matNT(null) : m; mm.clippingPlanes = [corte]; cena.add(new THREE.Mesh(g, mm)) }
+  window.__tri = partes.reduce((s, [g]) => s + g.index.count / 3, 0)
+}
+if (P.get('grade')) { const g = new THREE.GridHelper(0.4, 40, 0x334455, 0x778899); g.rotation.x = Math.PI / 2; g.position.set(0, 0.13, -0.2); cena.add(g) }
+// câmera ortográfica fixa: 0,36 m de largura, centrada em h = 0,125 m
+const meia = 0.18, cy = 0.125
+const cam = new THREE.OrthographicCamera(-meia, meia, meia * A / L, -meia * A / L, 0.01, 10)
+const V = { frente: [0, 0, 1], tres: [-0.7071, 0, 0.7071], perfil: [-1, 0, 0], costas: [0, 0, -1], cima: [0, Math.cos(Math.PI / 6), Math.sin(Math.PI / 6)], lado: [1, 0, 0] }
+const v = V[P.get('vista') || 'frente']
+cam.position.set(v[0] * 2, cy + v[1] * 2, v[2] * 2)
+if (P.get('vista') === 'cima') cam.up.set(0, Math.sin(Math.PI / 6), -Math.cos(Math.PI / 6))
+cam.lookAt(0, cy, 0)
+r.render(cena, cam)
+window.__pronto = true
+</script></body></html>

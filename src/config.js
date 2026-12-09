@@ -17,23 +17,23 @@ export const PADRAO = {
     arcLuz: 0.72,          // acima disso, a faixa de luz; entre as duas, o meio-tom
     arcSuave: 0.08,        // largura da passagem entre as faixas
     arcPincel: 0.35,       // quanto a pincelada recorta a borda das faixas
-    arcCorSombra: '#6b7190', // sombra fria e dessaturada, com luz rebatida do céu (a #4f5fa8 saturava a areia de azul; direção de arte 17/10)
-    arcNivelSombra: 0.34,
+    arcCorSombra: '#6e6aa6', // sombra azul-violeta: fria ao meio-dia, violeta no fim de tarde (pacote de luz 01/12/2026; era #6b7190; a #4f5fa8 saturava a areia de azul, a #7a5a9e deixava o meio-dia lilás)
+    arcNivelSombra: 0.6,
     arcNivelMeio: 0.8,
     arcNivelLuz: 1.1,
     arcLinha: 0,           // contorno automático: o Arcane não tem (linha só desenhada na textura, em detalhe); 0,7 escurecia os troncos
     arcSaturacao: 1.05,
     arcGrao: 0.04,
-    arcContraste: 1.18,    // gradação: contraste (curva em S) e exposição, menos lavado
+    arcContraste: 1.0,    // gradação: contraste (curva em S) e exposição, menos lavado
     arcExposicao: 0.86,    // 3b: 0,93 deixava a imagem alta demais (chão estourado) contra a referência
-    arcTextura: 1.0,
+    arcTextura: 0,
     reflexoLente: 1.0,     // lens flare quando a câmera olha para o sol (fantasmas, faixa anamórfica, anel); 0 desliga
     arcRecorte: 0.6,       // luz de recorte quente nas bordas contra o sol
     arcAr: 2.0,            // profundidade de ar: o fundo se separa em camadas (multiplica névoa e maresia); 1,8 deixava o fundo tão nítido quanto a frente, 2,6 lavava tudo de bege (3b)
-    arcCeu: 1.0,           // céu pintado: pinceladas longas e nuvens de pincel (0 = céu liso)
+    arcCeu: 0,           // céu pintado: pinceladas longas e nuvens de pincel (0 = céu liso)
     arcCeuPintado: 1.0,    // o passe do céu: gradiente de verdade (azul no alto, quente no horizonte), nuvens em massas e halo pintado no sol (0 = o céu de antes)
     arcLuzEstrutura: 1.0,  // a luz: sombra que esfria sem mudar a cor do objeto, estrutura de valor e ar tingido pela hora (0 = a luz de antes)
-    arcGradeCal: 1.0,      // a gradação final: curva de contraste e saturação pela paleta "cal e sal" (0 = sem gradação)
+    arcGradeCal: 0,      // a gradação final: curva de contraste e saturação pela paleta "cal e sal" (0 = sem gradação)
     arcGradeContraste: 1.15,
     arcGradeSaturacao: 1.05,
     arcGradeSombraIni: 0.12,  // a curva da gradação: abaixo daqui, as sombras ganham 1,25 (gradacao-final.js)
@@ -43,14 +43,14 @@ export const PADRAO = {
     arcDouradaLuz: '#ffb36b',    // para onde a luz do sol puxa (3b: '#ff9d55' alaranjava tudo)
     arcDouradaSombra: '#5a4a8e', // para onde a sombra e a luz de céu puxam (conceito-sertão 2: sombra violeta no fim de tarde; era o azul '#36508a')
     arcDouradaAltura: 0.2,       // altura mínima da luz que faz sombra no auge da hora dourada (0,42 = sombra curta de antes)
-    arcDouradaContraste: 0.15,   // contraste extra no auge
+    arcDouradaContraste: 0.08,   // contraste extra no auge
     // 3b (revisão do orquestrador, alvo forte-1932-joabe): menos véu, céu petróleo, faixa de valor larga, sombra fria
     arcCeuTopo: '#1d4a86',       // azul fundo do alto do céu de dia (sertão, 21/10: azul, não mais petróleo '#1c4a63')
     arcCeuPetroleo: 0.85,        // quanto o alto do céu puxa para ele
     arcCeuRampa: 0.75,           // sertão: altura (seno) em que o azul fundo chega; perto do horizonte o céu fica desbotado e quente (0,45 era o céu petróleo do 3b)
     arcSertao: 1.0,              // sertão ao meio-dia: sombra curta, dura e escura (luz de céu mais fraca, faixa de sombra mais funda)
     arcArPoeira: 0.55,           // sertão: de dia a distância vai para a poeira clara e quente do horizonte (0,2 = o azul frio do item 6)
-    arcCeuPincel: 1.0,           // item 5: riscos de pincel seco, grão e banco de cúmulos no horizonte
+    arcCeuPincel: 0,           // item 5: riscos de pincel seco, grão e banco de cúmulos no horizonte
     arcCeuMeio: '#d3d9d0',       // a parada do meio do céu (azul claro esverdeado entre o horizonte e o alto)
     // céu de agosto em Fortaleza ao meio-dia (21/10/2026, pedido do Joabe): azul fundo, limpo e saturado da estação seca,
     // só um pouco mais claro no horizonte, pouca névoa. Entra com o sol alto (das ~9h às ~15h); a hora dourada e a noite
@@ -61,7 +61,7 @@ export const PADRAO = {
     arcCeuAzulHorizonte: '#dde8f0', // o horizonte: névoa clara, quase branca, de sal e sol (revisão 2: '#9cc3ea' saturava até o chão)
     arcCeuAzulRampa: 0.6,          // altura (seno) em que o azul fundo chega com o sol alto (0,32 dava azul chapado até o horizonte)
     arcCeuAzulAr: '#c3d5e5',       // a cor do ar na distância ao meio-dia (névoa clara e azulada)
-    arcCeuCumulos: 0.75,           // cúmulos redondos pintados rente ao horizonte ao meio-dia: fração das posições com nuvem
+    arcCeuCumulos: 0,           // cúmulos redondos pintados rente ao horizonte ao meio-dia: fração das posições com nuvem
     arcCeuCumulosTamanho: 1.2,     // tamanho deles
     nuvens: 70,                    // cúmulos de alísio no céu (quantos); vale ao recarregar
     nuvensVento: 4.0,              // velocidade com que vão para oeste, levados pelo alísio de leste (m/s)
@@ -70,14 +70,14 @@ export const PADRAO = {
     arcArClareia: 0.45,          // item 6: quanto o fundo clareia para a cor do ar (perspectiva atmosférica)
     arcPreto: 0.04,              // níveis: o que vira preto (conceito-sertão: escuro com cor, nunca preto; era 0,07)
     arcBranco: 0.94,             // níveis: o que vira branco (a cal ao sol)
-    arcSombraFria: 0.6,          // a luz do chão puxa para a do céu (sombra azul, não marrom)
+    arcSombraFria: 1.0,          // a luz do chão puxa para a do céu (sombra azul, não marrom)
     arcOclusao: 0.55,            // sombra de contato no visual Arcane
     // reboco envelhecido (item 4, src/mundo/desgaste.js) e quina clara (na tela)
     arcDesgaste: 1.0,            // manchas de caiação, escorridos, umidade, sujeira na base, reboco caído mostrando a pedra
     arcAresta: 0.7,              // quina gasta e clara (perto, até ~45 m)
     arcFx2d: 0,                  // item 7: traços de tinta verde e amarela e spray de retícula por cima (fx2d.js); 0 = desligado
     // pincelada na tela (src/pos/pintura.js): Kuwahara anisotrópico sobre a cor da cena, a superfície vira mancha de tinta
-    arcPintura: 0.85,       // força (0 desliga o passe e o custo); 0,85 desde a direção do sertão (21/10): modesto, objeto nítido
+    arcPintura: 0,       // força (0 desliga o passe e o custo); 0 desde o pacote de luz de 01/12/2026 (era 0,85: quase não mudava a imagem e custava metade do quadro)
     arcPinturaRaio: 2.5,    // raio da pincelada, em pixels CSS (x pixel ratio; não muda o custo). 27/10/2026: era 3 px da imagem, que mudava de tamanho com o Retina e o governador
     arcPinturaAniso: 1.0,   // quanto a pincelada se estica ao longo das bordas (menor = mais esticada)
     arcPinturaAnisoLimiar: 0.04, // 27/10/2026: gradiente (na raiz da cor) em que a pincelada já se estica toda; abaixo de ~1/3 disso ela fica redonda (no liso a direção é ruído)
@@ -87,7 +87,7 @@ export const PADRAO = {
     arcPinturaSuavizar: true, // 27/10/2026: borra o tensor de estrutura (gaussiana de 2 px) antes do Kuwahara: a direção do traço não ferve
     arcPinturaMeia: false,  // passe da pincelada em meia resolução (um quarto do custo, borda mais mole)
     arcPinturaAmostras: 5,  // grade de amostras: 4 (12 amostras), 5 (21, padrão desde 27/10/2026) ou 7 (37, mais limpo e mais caro)
-    arcTela: 0.05,          // trama da tela de pintura por cima de tudo
+    arcTela: 0,          // trama da tela de pintura por cima de tudo
     espessuraLinha: 1.3,
     limiarProfundidade: 0.07,
     limiarNormal: 0.55,
@@ -116,7 +116,7 @@ export const PADRAO = {
     focoDistancia: 140,    // (desfoque antigo, de 8 amostras na tela: só vale com a profundidade de campo desligada)
     // profundidade de campo (src/pos/profundidade.js, docs/profundidade-de-campo.md): o jogador nítido, a frente e o
     // fundo moles, desfoque pintado (caixa, sem bokeh). Raio em pixels de uma imagem de 720 de altura
-    dof: true,
+    dof: false,
     dofAutoFoco: true,     // o foco segue o jogador (distância da câmera até ele, suavizada); desligado = dofFocoManual
     dofFocoManual: 8,      // foco fixo (m), com o autofoco desligado
     dofFocoAjuste: 0,      // soma no foco (m): positivo põe o foco atrás do jogador
@@ -138,12 +138,20 @@ export const PADRAO = {
     estabilizar: 0.85,
     estabilizarGama: 1.25, // largura da faixa das cores vizinhas em que a cor de antes pode ficar (menor = menos rastro, mais pisca)
     smaa: true,            // 27/10/2026 (src/pos/smaa.js): antisserrilhado SMAA 1x depois da estabilização e antes do desfoque e da pincelada (a escada parada das quinas e silhuetas)
+    // chave de teste ?pbr=1 (02/12/2026, docs/specs/2026-12-02-pbr-chave.md; só WebGPU, só nesta abertura): visual realista
+    pbrExposicao: 0.8,     // exposição antes do tone mapping (02/12: 1,0 com AgX saía lavado; grade na L4, combinação C)
+    pbrTom: 'aces',        // tone mapping: 'agx', 'aces' ou 'neutro'
+    pbrAmbiente: 0.5,      // força da luz de ambiente feita do céu (environment PMREM)
+    pbrCeu: 0.6,           // multiplica a luz de céu (hemisfério) só no PBR: quem está contra o sol não fica preto
+    pbrTexForca: 1.0,      // quanto a textura realista entra na cor e na aspereza (0 = cor lisa do material)
+    pbrTexMatiz: 0.0,      // 0 = a cor do material manda (a textura só põe o detalhe); 1 = o matiz da textura entra
+    pbrRelevo: 1.0,        // força da normal da textura realista (0 desliga)
     linhasVelocidade: true,
     pincel: 0.35,          // variação de pincelada nos materiais
     pincelEscala: 0.6,
     oclusao: 0.3,          // cantos escurecem (pouco: o principal virou hachura, ver hachuraOclusao)
     raioOclusao: 1.4,
-    brilho: 0.7,           // lâmpadas, janelas e sol estouram em halo
+    brilho: 0,           // lâmpadas, janelas e sol estouram em halo
     limiarBrilho: 0.95,
     nevoaDensidade: 0.00076, // névoa em camadas, mais densa embaixo: a densidade é por unidade de jogo, e a praca descomprimida levou o centro a 1:1 (fator 2,88)
     nevoaQueda: 0.045,
@@ -179,7 +187,8 @@ export const PADRAO = {
     // como superfície), 'neto-vestido' (o de 17/10), 'neto-tripo' (o menino do Tripo), 'neto' (MakeHuman,
     // arte/finais/neto-mpfb.glb) ou 'boneco' (cápsulas, para testes); recarregar. Nome novo para o valor salvo
     // no navegador de antes não passar por cima
-    modeloJogador: 'neto-v6',
+    // 02/12/2026: padrão 'neto-tripo-u10' (o neto novo do Tripo com esqueleto Mixamo; Joabe: "sim")
+    modeloJogador: 'neto-tripo-u10',
     chapeu: false,         // chapéu de palha no neto (o Joabe tirou em 16/10/2026); recarregar
     ombros: 0.9,           // largura dos ombros do neto (1 = como veio do modelo, largo de adulto); recarregar
     folgaCamisa: 0.012,    // folga máxima da camisa sobre a pele no ombro e na manga, em metros (0 = como veio); recarregar
@@ -241,8 +250,11 @@ export const PADRAO = {
     multiplos: 1.0,        // cópias do corpo em retícula ficando para trás na corrida e no pulo (0 desliga)
   },
   camera: {
-    distancia: 5.0,        // fatia: câmera mais perto e mais baixa, composta como ilustração
-    altura: 1.0,
+    // 02/12/2026: na altura dos olhos do neto (Joabe: "a camera mais baixa, na altura dele"; era 5 m, 1 m e 0,22 rad,
+    // a lente a ~2,1 m olhando de cima)
+    distancia: 3.2,
+    altura: 1.12,
+    inclinacao: 0.04,      // rad para baixo ao abrir (arrastar muda)
     fov: 50,
     inclinacaoCorrida: 0.05,
   },
@@ -383,7 +395,7 @@ export const PADRAO = {
     sombraPerto: true,
     sombraPertoTamanho: 48,     // metros de lado (48 m em 1024 = 4,7 cm por texel; o de longe dá 8,5)
     sombraPertoResolucao: 1024,
-    sombraPertoACada: 1,       // a cada quantos quadros o mapa de perto é refeito. 27/10/2026: 1 (era 2: a sombra de quem anda dava tranco a 30 Hz); custa +7,5% do quadro no SwiftShader, então o primeiro degrau do governador volta a 2
+    sombraPertoACada: 1,       // a cada quantos quadros o mapa de perto é refeito. 27/10/2026: 1 (era 2: a sombra de quem anda dava tranco a 30 Hz); custa +7,5% do quadro no SwiftShader; desde 30/11/2026 o governador não volta mais a 2 (dava tranco e pisca)
     cacheSombraFatias: 6,       // fluido 23/10/2026 (render/cache-sombra-gpu.js): o mapa novo dos parados é desenhado em tantas fatias, uma por quadro, e só então troca (1 = de uma vez, como antes; WebGPU)
     sombraPertoRecorte: true,   // fluido 22/10/2026 (render/sombra-perto-recorte.js): o bloco grande de cópias entra no mapa de perto só com as cópias da janela (WebGPU)
     sombraPertoBorda: 0.12,     // fração da janela de perto em que ela se mistura com a de longe
@@ -511,7 +523,7 @@ export const PADRAO = {
     metalConcorda: 0.9,        // o realce só onde a normal miúda concorda com a da forma (cosseno; 0 = em toda parte)
     metalPincel: 0.06,         // pincelada da borda das faixas de luz no metal (o jogo usa 0,35: no bronze curvo virava manchas)
     metalFormaLuz: 0.6,        // quanto a luz do sol nas esculturas lê a forma grande (aNormalForma) e não o relevo: 0 = o relevo, 1 = só a forma
-    metalNivelSombra: 0.55,    // a faixa de sombra só no metal (o jogo usa 0,34: no ferro escuro a sombra virava breu sem volume)
+    metalNivelSombra: 0.81,    // a faixa de sombra só no metal, 0,21 acima da do jogo (no ferro escuro a sombra virava breu sem volume). Era 0,55 com o jogo em 0,34; 01/12/2026: o pacote de luz subiu o jogo para 0,6 e o metal subiu junto, com a mesma folga
     metalNivelMeio: 1.2,       // o meio-tom do metal (o jogo usa 0,8): a face ao sol da manhã fica nesta faixa. Nasceu para passar de ~0,33, onde a gradação final achatava tudo em 0,3; desde grade-final (22/10/2026) a curva não tem mais faixa plana, e o 1,2 fica porque é o volume aprovado das esculturas (conferido nas fotos de docs/capturas/grade-final)
     metalNivelLuz: 1.45,       // a luz do metal (o jogo usa 1,1)
     metalCavidade: 0.45,        // o fundo das dobras escurece (a pátina guardada na juba, entre a pata e o peito): curvatura côncava, aCurva
@@ -538,7 +550,7 @@ export const PADRAO = {
   desempenho: {
     resolucao: 1.0,        // 24/10/2026: era 1,25; o perfil padrão é o "medio" (src/qualidade.js)
     mostrarFps: true,      // contagem de FPS no alto da tela
-    renderizador: 'webgl', // 'webgpu': o motor novo em teste (KAN-67), ainda sem o pós e com parte dos materiais
+    renderizador: 'webgpu', // 01/12/2026: o padrão (decisão do Joabe); sem WebGPU no navegador o jogo cai sozinho no WebGL (render/renderizador.js, escolherRenderizador)
     tamBloco: 192,         // metros por bloco de cópias (árvores, plantas, objetos); maior = menos chamadas de desenho. A/B na L4 17/10: 96 -> 192 tira 22% das chamadas e dá +6 a +16 FPS parado; 384 oscilou
     copiasMinBloco: 12,    // KAN-70: bloco com menos cópias que isso se junta aos vizinhos num bloco 2x maior (árvores espalhadas davam 2 cópias por bloco)
     tamBlocoMax: 768,      // até este tamanho; 0 em copiasMinBloco desliga a junção
@@ -558,6 +570,7 @@ export const PADRAO = {
     qualidadeEscolhida: 'medio', // o perfil de partida do governador (?qualidade= muda; não é ajuste do painel)
     qualidadeFixa: false,  // true quando a URL fixou um perfil
     casasPorQuadro: 1,     // 25/10/2026: blocos de casas detalhadas montados por quadro (era 2: dois blocos num quadro davam ~650 ms na T4 depois do teleporte)
+    ampliar: 'bilinear',   // 01/12/2026 (render/ampliar.js, pos/ampliar-gpu.js): 'fsr1' = com resolução abaixo de 1 no WebGPU, a cena desenha pequena e o FSR 1 amplia para a tela cheia; 'bilinear' = o navegador estica, como era. Padrão bilinear: o Joabe achou a nitidez "esquisita, pontuda" (realça folhas, areia e grão) e o quadro da praia não é limitado por pixels (0,6 e 0,75 deram 49 e 48 fps)
     resolucaoMin: 0.9,     // R1: menor escala que a resolução dinâmica aceita (0,9 = 72% da linha de 1,25; abaixo disso a retícula e o papel engrossam, docs/capturas/fluido/res-*.jpg)
     orcamentoQuadroMs: 16.7, // R1: orçamento de tempo de quadro da resolução dinâmica (60 Hz)
     cronometroGpu: true,   // 27/10/2026 (render/custo-quadro.js): no WebGL, o custo do quadro do governador usa também o cronômetro da placa (EXT_disjoint_timer_query_webgl2) quando existir; false: só a CPU
@@ -615,6 +628,32 @@ export const PADRAO_MUDOU = [
   ['estilo.arcPinturaRaio', 3.0, 2.5],
   ['estilo.arcPinturaNitidez', 10, 7],
   ['mundo.sombraPertoACada', 2, 1], // 27/10/2026: sombra de perto todo quadro (o governador volta a 2 se precisar) // 27/10/2026: o relógio corria 1 h por minuto e a cor da Praça mudava sozinha
+  // 01/12/2026: pacote de luz da mistura, testado ao vivo pelo Joabe no jogo do lab e aprovado como padrão
+  // (~/Projetos/maresia-pesquisa/biblia/04-pacote-luz.md). Sem a pincelada na tela o quadro caiu de 36 para 18 ms no Mac.
+  ['estilo.arcPintura', 0.85, 0],
+  ['estilo.arcTela', 0.05, 0],
+  ['estilo.arcTextura', 1.0, 0],
+  ['estilo.arcCeu', 1.0, 0],
+  ['estilo.arcCeuPincel', 1.0, 0],
+  ['estilo.arcCeuCumulos', 0.75, 0],
+  ['estilo.dof', true, false],
+  ['estilo.arcGradeCal', 1.0, 0],
+  ['estilo.arcContraste', 1.18, 1.0],
+  ['estilo.arcDouradaContraste', 0.15, 0.08],
+  ['estilo.arcNivelSombra', 0.34, 0.6],
+  ['estilo.arcSombraFria', 0.6, 1.0],
+  ['estilo.arcCorSombra', '#6b7190', '#6e6aa6'],
+  ['estilo.brilho', 0.7, 0],
+  ['marcos.metalNivelSombra', 0.55, 0.81], // o metal acompanha a sombra do jogo (a dele tem de ficar acima)
+  ['desempenho.renderizador', 'webgl', 'webgpu'], // 01/12/2026: WebGPU como padrão do jogo
+  // 02/12/2026: PBR padrão com o tom contra o lavado; o neto do Tripo e a câmera na altura dele (Joabe: "sim")
+  ['estilo.pbrExposicao', 1.0, 0.8],
+  ['estilo.pbrTom', 'agx', 'aces'],
+  ['estilo.pbrAmbiente', 1.0, 0.5],
+  ['estilo.pbrCeu', 1.0, 0.6],
+  ['personagem.modeloJogador', 'neto-v6', 'neto-tripo-u10'],
+  ['camera.altura', 1.0, 1.12],
+  ['camera.distancia', 5.0, 3.2],
 ]
 
 export function migrarPadroes(salvo) {
@@ -646,6 +685,20 @@ export function aplicarHoraDeAbrir(cfg, busca) {
   cfg.tempo.hora = Number.isFinite(h) ? ((h % 24) + 24) % 24 : PADRAO.tempo.hora
 }
 
+// Corpos do jogador que o jogo sabe carregar (corpo.js); o painel e a URL escolhem desta lista
+export const MODELOS_JOGADOR = ['neto-v6', 'neto-tripo', 'neto-tripo-u10', 'neto-tripo-partes', 'neto-tripo-p2', 'neto-vestido', 'neto', 'boneco']
+
+// Jogador pela URL (02/12/2026): ?jogador=neto-tripo-u10 troca o corpo só nesta abertura, sem gravar no salvo
+// (o painel salva cfg inteiro; quem abriu sem ?jogador volta ao que estava).
+export function aplicarJogadorDaUrl(cfg, busca) {
+  const m = new URLSearchParams(busca || '').get('jogador')
+  if (!m || !MODELOS_JOGADOR.includes(m)) return false
+  if (!modeloAntesDaUrl.has(cfg)) modeloAntesDaUrl.set(cfg, cfg.personagem.modeloJogador)
+  cfg.personagem.modeloJogador = m
+  return true
+}
+const modeloAntesDaUrl = new WeakMap() // o que volta para o salvo quando o painel grava
+
 export function carregarConfig() {
   const cfg = copiaProfunda(PADRAO)
   try {
@@ -654,6 +707,7 @@ export function carregarConfig() {
   } catch { /* navegador sem storage: segue com o padrão */ }
   aplicarModoLeve(cfg, globalThis.location?.search)
   aplicarHoraDeAbrir(cfg, globalThis.location?.search)
+  aplicarJogadorDaUrl(cfg, globalThis.location?.search)
   // ?fatia: prende o jogador na fatia vertical da Praia do Peixe (ajuda de quem trabalha nela)
   if (new URLSearchParams(globalThis.location?.search || '').has('fatia')) cfg.fatia.travar = true
   // perfil de qualidade (24/10/2026): ?qualidade=alto|medio|baixo|auto na URL, por cima do salvo, só nesta abertura
@@ -665,7 +719,13 @@ export function carregarConfig() {
 }
 
 export function salvarConfig(cfg) {
-  try { localStorage.setItem(CHAVE, JSON.stringify(cfg)) } catch { /* ignora */ }
+  try { localStorage.setItem(CHAVE, JSON.stringify(paraSalvar(cfg))) } catch { /* ignora */ }
+}
+
+// o que a URL trocou só nesta abertura não vai para o salvo
+export function paraSalvar(cfg) {
+  if (!modeloAntesDaUrl.has(cfg)) return cfg
+  return { ...cfg, personagem: { ...cfg.personagem, modeloJogador: modeloAntesDaUrl.get(cfg) } }
 }
 
 export function restaurarPadrao(cfg) {
