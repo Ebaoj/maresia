@@ -126,6 +126,31 @@ cor e `aChao`, esfera igual. `montagem-casas.test.js` R2 e R5 conferem o mesmo e
 **Não verificado aqui (sem GPU):** fps, quadros acima de 100 ms, compilação dos shaders das casas no
 `preaquecerWebgpu` com as malhas de aquecimento, worker rodando no navegador. Fica para o roteiro do Mac acima.
 
+**Achados da revisão de contexto limpo** (`agentes/maresia-jogo/.workers/montagem/revisao.md`):
+- **S2, ACHADO e corrigido.** `publicar` registrava as malhas no registro dos parados (`registrarEstatico`) mesmo com o
+  bloco escondido (anel e destino do teletransporte). A assinatura dos estáticos muda com o tamanho do registro, e o
+  `cache-sombra-gpu.js` redesenhava o mapa dos parados de perto e o do sol: dois redesenhos por bloco antecipado.
+  Agora a malha entra no registro na primeira vez que o bloco aparece (laço de `atualizar`). Sem orçamento o bloco
+  nasce visível e registra na montagem, como antes.
+  Teste `testes/unidade/montagem-sombra-escondido.test.js` (commit 20433cc), vermelho por asserção:
+  ```
+  × o bloco do anel, pronto e escondido, não muda a assinatura dos parados
+  × quando o bloco aparece, as malhas com sombra entram no registro (uma vez)
+  AssertionError: expected 89373 to be +0 // Object.is equality
+  AssertionError: expected 3 to be +0 // Object.is equality
+        Tests  2 failed | 1 passed (3)
+  ```
+  Correção no commit 69695ce. Suíte inteira depois da correção:
+  ```
+   Test Files  116 passed | 1 skipped (117)
+        Tests  666 passed | 4 skipped (670)
+     Duration  447.40s
+  ```
+  Build depois da correção: `✓ built in 1m 28s`, `gerador-bloco.worker-rPsdLnFx.js 124.16 kB`.
+- S1 (worker em IIFE), S3 (chave 4, 0, 4 com o worker em voo) e S4 (destino na frente com worker): refutadas com
+  teste pela revisão.
+- S5 (as malhas de aquecimento compilam o mesmo programa dos blocos): nota. Só se verifica com GPU, no Mac.
+
 **Riscos e notas:**
 - A esfera de limites pronta é a mesma do caminho de antes (testada), então o corte de tela não muda.
 - O orçamento de subida (`montagemUploadMB`) vale na hora em que o bloco é publicado. Bloco do anel é publicado
