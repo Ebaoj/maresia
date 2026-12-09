@@ -96,7 +96,14 @@ describe('montagem dos blocos de casas com orçamento por quadro', () => {
     for (let k = 0; k < ma.length; k++) {
       const ga = ma[k].geometry, gb = mb[k].geometry
       expect(Object.keys(gb.attributes)).toEqual(Object.keys(ga.attributes))
-      for (const nome of Object.keys(ga.attributes)) expect(gb.attributes[nome].array).toEqual(ga.attributes[nome].array)
+      // igual número a número (toEqual em arrays deste tamanho leva mais de 5 s)
+      for (const nome of Object.keys(ga.attributes)) {
+        const x = ga.attributes[nome].array, y = gb.attributes[nome].array
+        expect(y.length).toBe(x.length)
+        let difere = 0
+        for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) difere++
+        expect(difere).toBe(0)
+      }
       expect(gb.boundingSphere.center.toArray()).toEqual(ga.boundingSphere.center.toArray())
       expect(gb.boundingSphere.radius).toBe(ga.boundingSphere.radius)
       expect(mb[k].material.type).toBe(ma[k].material.type)

@@ -22,6 +22,14 @@ export function secaoDesempenho(gui, cfg) {
   des.add(d, 'cortePx', 0, 12, 0.5).name('peça some abaixo de (px)')
   des.add(d, 'muitoLongeTam', [384, 768, 1536]).name(rec('célula de muito longe (m)'))
 
+  // montagem dos blocos de casas (docs/specs/2026-12-09-montagem-casas-orcamento.md): 0 ms = como antes, para o A/B
+  const casas = des.addFolder('Montagem das casas')
+  casas.add(d, 'montagemOrcamentoMs', 0, 12, 0.5).name('orçamento por quadro (ms; 0 = de uma vez)')
+  casas.add(d, 'montagemWorker').name('gerar no worker')
+  casas.add(d, 'montagemAnteciparM', 0, 200, 8).name('antecipar (m além de perto)')
+  casas.add(d, 'montagemUploadMB', 1, 64, 1).name('subida por quadro (MB)')
+  casas.add(d, 'casasPorQuadro', 1, 4, 1).name('blocos por quadro (só com 0 ms)')
+
   const sombra = des.addFolder('Sombra')
   sombra.add(cfg.mundo, 'sombras').name('sombras')
   sombra.add(cfg.mundo, 'resolucaoSombra', [1024, 2048, 4096]).name('qualidade da sombra')

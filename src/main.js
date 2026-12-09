@@ -578,6 +578,8 @@ async function iniciar() {
     cam.yaw = yaw
     cam.iniciado = false
     cfg.tempo.hora = hora
+    // os blocos de casas do destino entram na frente da fila de montagem (docs/specs/2026-12-09-montagem-casas-orcamento.md)
+    casas.prefetch(x, z)
   }
   window.__tempos = tempos
   // tamanho fixo do desenho (foto justa): mesma resolução nos dois renderizadores, sem depender da janela

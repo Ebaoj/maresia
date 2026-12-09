@@ -579,7 +579,11 @@ export const PADRAO = {
     governador: true,      // 27/10/2026 (render/governador.js): escada de degraus (sombra de perto, distância, LOD; a resolução por último, piso 0,75) pelo p95 sustentado do CUSTO do quadro (render/custo-quadro.js), sobe pela mesma régua; com ele ligado a resolução dinâmica não roda; desligado com ?qualidade=alto|medio|baixo
     qualidadeEscolhida: 'medio', // o perfil de partida do governador (?qualidade= muda; não é ajuste do painel)
     qualidadeFixa: false,  // true quando a URL fixou um perfil
-    casasPorQuadro: 1,     // 25/10/2026: blocos de casas detalhadas montados por quadro (era 2: dois blocos num quadro davam ~650 ms na T4 depois do teleporte)
+    casasPorQuadro: 1,     // 25/10/2026: blocos de casas detalhadas montados por quadro (era 2: dois blocos num quadro davam ~650 ms na T4 depois do teleporte); só vale com montagemOrcamentoMs 0
+    montagemOrcamentoMs: 4, // 09/12/2026 (Fase 1 de outubro, docs/specs/2026-12-09-montagem-casas-orcamento.md): ms por quadro para montar os blocos de casas pela fila; 0 = o bloco inteiro num quadro, como antes (as travadas de 150 a 860 ms)
+    montagemWorker: true,  // 09/12/2026: a geometria do bloco de casas é gerada num Web Worker (fora da thread do jogo); false = gerada aos passos na thread, dentro do orçamento
+    montagemAnteciparM: 96, // 09/12/2026: o anel à frente: blocos até esta distância além do raio de perto já entram na fila (m); 0 = só quando entram no raio
+    montagemUploadMB: 16,  // 09/12/2026: quanto de geometria de casas nova aparece por quadro (MB; a primeira malha do quadro sempre passa)
     ampliar: 'bilinear',   // 01/12/2026 (render/ampliar.js, pos/ampliar-gpu.js): 'fsr1' = com resolução abaixo de 1 no WebGPU, a cena desenha pequena e o FSR 1 amplia para a tela cheia; 'bilinear' = o navegador estica, como era. Padrão bilinear: o Joabe achou a nitidez "esquisita, pontuda" (realça folhas, areia e grão) e o quadro da praia não é limitado por pixels (0,6 e 0,75 deram 49 e 48 fps)
     resolucaoMin: 0.9,     // R1: menor escala que a resolução dinâmica aceita (0,9 = 72% da linha de 1,25; abaixo disso a retícula e o papel engrossam, docs/capturas/fluido/res-*.jpg)
     orcamentoQuadroMs: 16.7, // R1: orçamento de tempo de quadro da resolução dinâmica (60 Hz)

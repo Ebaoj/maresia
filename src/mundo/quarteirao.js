@@ -9,344 +9,33 @@
 //   - calçada alta com meio-fio (é um deck: o personagem sobe nela)
 // As casas são juntadas por bloco de 96 m em 3 malhas (reboco, peças, interior): poucas chamadas de
 // desenho, e o three pula o bloco inteiro fora da tela ou da sombra.
+// A geometria da casa mora em casa1932.js (a mesma no worker); aqui ficam os materiais e a montagem dos blocos, com
+// orçamento de tempo por quadro (docs/specs/2026-12-09-montagem-casas-orcamento.md).
 
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { pintar, gradienteToon, luzFixa, texturizar } from '../materiais.js'
 import { globais } from '../globais.js'
-import { CAL, ESQUADRIAS } from '../paleta.js'
+import { CAL } from '../paleta.js'
 import { adicionarDeck } from './colisao.js'
 import { MuitoLonge } from './muito-longe.js'
 import { TAM_LOD, instanciarEmBlocos } from './blocos.js'
 import { registrarEstatico } from '../render/sombra-estatica.js'
-import { criarAleatorio } from '../utils.js'
 import { ref } from '../render/gpu/comum.js'
 import { marcarDissolver, faixasDissolver } from '../render/dissolver.js'
 import { GLSL_DESGASTE, envelhecerTsl } from './desgaste.js'
 import { GLSL_CASCA_MARCO, ligarCascaGlsl, cascaMarcoTsl } from './desgaste-marcos.js'
+import { Pilha, PILHAS, planejarCasa, definirDeck, gerarBloco, gerarBlocoInteiro, loteParaGerar } from './casa1932.js'
+import { criarFilaMontagem } from './fila-montagem.js'
+import { criarAleatorio } from '../utils.js'
+import { marcar } from '../debug/marcas.js'
+
+// o kit de 1932 e os testes planejam a casa por aqui (src/mundo/kit1932.js, testes/unidade/kit1932.test.js)
+export { planejarCasa }
+// o deck da calçada vai para a colisão da thread do jogo (o worker não planeja)
+definirDeck(adicionarDeck)
 
 // rua de referência da fatia vertical (z ≈ 152, x -72 a -36): bom lugar para comparar com os filmes
 export const FATIA = { x0: -73, x1: -35, z0: 134, z1: 170 }
-
-const CALCADA = 0.25 // altura da calçada sobre o chão
-const LARG_CALCADA = 1.6
-const MEIO_FIO = 0.16 // largura do meio-fio, na beira da calçada
-const PAREDE = 0.32 // espessura da fachada (o recuo dos vãos)
-
-const cor = new THREE.Color()
-const m4 = new THREE.Matrix4()
-
-// junta geometrias com cor por vértice
-class Pilha {
-  constructor() { this.geos = []; this.chao = 0 }
-  add(geo, matriz, hex) {
-    if (SO_PLANEJAR || !geo) return
-    const g = (geo.index ? geo.toNonIndexed() : geo.clone())
-    g.deleteAttribute('uv')
-    g.applyMatrix4(matriz)
-    cor.set(hex)
-    const n = g.attributes.position.count
-    const c = new Float32Array(n * 3)
-    const ch = new Float32Array(n).fill(this.chao) // chão da casa: o salitre sobe a partir dele
-    for (let i = 0; i < n; i++) { c[i * 3] = cor.r; c[i * 3 + 1] = cor.g; c[i * 3 + 2] = cor.b }
-    g.setAttribute('color', new THREE.BufferAttribute(c, 3))
-    g.setAttribute('aChao', new THREE.BufferAttribute(ch, 1))
-    this.geos.push(g)
-  }
-  caixa(base, x, y, z, sx, sy, sz, hex) {
-    if (SO_PLANEJAR) return
-    this.add(new THREE.BoxGeometry(sx, sy, sz), m4.copy(base).multiply(new THREE.Matrix4().makeTranslation(x, y, z)), hex)
-  }
-  malha(material, nome) {
-    if (!this.geos.length) return null
-    const g = mergeGeometries(this.geos)
-    g.computeBoundingSphere()
-    const m = new THREE.Mesh(g, material)
-    m.name = nome
-    m.castShadow = true
-    m.receiveShadow = true
-    return m
-  }
-}
-
-// contorno de um vão (reto ou em arco abatido), no plano xy, centrado em x
-function contornoVao(path, cx, y0, w, h, arco) {
-  const x0 = cx - w / 2
-  const x1 = cx + w / 2
-  path.moveTo(x0, y0)
-  path.lineTo(x1, y0)
-  if (arco > 0) {
-    path.lineTo(x1, y0 + h - arco)
-    path.quadraticCurveTo(cx, y0 + h + arco * 0.9, x0, y0 + h - arco)
-  } else {
-    path.lineTo(x1, y0 + h)
-    path.lineTo(x0, y0 + h)
-  }
-  path.lineTo(x0, y0)
-}
-
-let SO_PLANEJAR = false
-function extrudar(shape, prof) {
-  if (SO_PLANEJAR) return null
-  return new THREE.ExtrudeGeometry(shape, { depth: prof, bevelEnabled: false, curveSegments: 8 })
-}
-
-// Telhado de telha à vista (fotos de 1925 a 1936: quase toda casa tem): cumeeira paralela à rua,
-// duas águas (empenas fechadas) ou quatro águas, beiral avançando sobre a rua e os fundos.
-function telhado(pilha, base, F, D, y0, beiral, inclinacao, quatroAguas, hex) {
-  const meiaF = F / 2 + beiral
-  const meiaD = D / 2 + beiral
-  const alto = meiaD * inclinacao
-  const recuo = quatroAguas ? Math.min(meiaD, meiaF * 0.9) : 0
-  const v = {
-    a: [-meiaF, 0, meiaD], b: [meiaF, 0, meiaD], c: [meiaF, 0, -meiaD], d: [-meiaF, 0, -meiaD],
-    r1: [-meiaF + recuo, alto, 0], r2: [meiaF - recuo, alto, 0],
-  }
-  const tris = [
-    [v.a, v.b, v.r2], [v.a, v.r2, v.r1], // água da rua
-    [v.c, v.d, v.r1], [v.c, v.r1, v.r2], // água dos fundos
-  ]
-  if (quatroAguas) tris.push([v.b, v.c, v.r2], [v.d, v.a, v.r1])
-  const pos = []
-  for (const t of tris) for (const p of t) pos.push(p[0], p[1] + y0, p[2])
-  // espessura da telha na beira (uma faixa vertical escura de 8 cm em volta)
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  g.computeVertexNormals()
-  pilha.add(g, base, hex)
-  pilha.caixa(base, 0, y0 - 0.04, meiaD - 0.03, F + 2 * beiral, 0.08, 0.06, new THREE.Color(hex).multiplyScalar(0.6).getHex())
-  if (!quatroAguas) {
-    // empenas: o triângulo de parede nas pontas, no plano da parede lateral
-    for (const sx of [-1, 1]) {
-      const tri = new THREE.BufferGeometry()
-      const x = sx * (F / 2 - 0.02)
-      const zz = D / 2 * (meiaD - 0.01) / meiaD
-      tri.setAttribute('position', new THREE.Float32BufferAttribute([x, y0, zz, x, y0, -zz, x, y0 + alto * (zz / meiaD) + 0.02, 0, x, y0, -zz, x, y0, zz, x, y0 + alto * (zz / meiaD) + 0.02, 0], 3))
-      tri.computeVertexNormals()
-      pilha.empenas?.push([tri, base])
-    }
-  }
-  return alto
-}
-
-// uma folha de madeira (janela ou porta) com almofadas em relevo, girada pela dobradiça
-function folha(pecas, base, hx, y0, z, w, h, ang, lado, hex, porta, simples) {
-  // dobradiça no lado de fora da folha; ang > 0 abre para a rua
-  const giro = new THREE.Matrix4().makeTranslation(hx, 0, z)
-    .multiply(new THREE.Matrix4().makeRotationY(lado * ang))
-  const B = new THREE.Matrix4().copy(base).multiply(giro)
-  const cx = lado * -w / 2 // a folha se estende da dobradiça para dentro do vão
-  pecas.caixa(B, cx, y0 + h / 2, 0, w, h, 0.045, hex)
-  if (simples) {
-    // tábuas lisas com uma travessa (casa do morro)
-    pecas.caixa(B, cx, y0 + h * 0.5, 0.03, w - 0.06, 0.1, 0.02, new THREE.Color(hex).multiplyScalar(0.82).getHex())
-    return
-  }
-  // almofadas: duas (janela) ou três (porta), em relevo dos dois lados
-  const n = porta ? 3 : 2
-  const escuro = new THREE.Color(hex).multiplyScalar(0.82).getHex()
-  for (let i = 0; i < n; i++) {
-    const ah = (h - 0.12 * (n + 1)) / n
-    const ay = y0 + 0.12 + i * (ah + 0.12) + ah / 2
-    pecas.caixa(B, cx, ay, 0.03, w - 0.16, ah, 0.02, escuro)
-    pecas.caixa(B, cx, ay, -0.03, w - 0.16, ah, 0.02, escuro)
-  }
-}
-
-function casa(it, P, rnd, simples) {
-  const { reboco, pecas, interior: interiorEscuro, aceso: interiorAceso, telhas } = P
-  // eixo local: fachada voltada para +z
-  const frenteX = it.frente && it.frente[0] !== 0
-  const F = frenteX ? it.d : it.w // largura da fachada
-  const D = frenteX ? it.w : it.d // profundidade
-  const ang = it.frente ? Math.atan2(it.frente[0], it.frente[1]) : 0
-  const chao = it.chao
-  // parte das casas tem luz acesa lá dentro à noite (vista pelas folhas abertas)
-  const interior = rnd.chance(simples ? 0.5 : 0.4) ? interiorAceso : interiorEscuro
-  reboco.chao = pecas.chao = interiorEscuro.chao = interiorAceso.chao = telhas.chao = chao
-  const base = new THREE.Matrix4().makeTranslation(it.x, chao, it.z).multiply(new THREE.Matrix4().makeRotationY(ang + it.rot))
-
-  // no morro a casa mantém a altura que já tinha (há casas por cima de outras); sem calçada
-  // altura original do lote (guardada na 1ª passada: depois it.y e it.h viram os da casa montada)
-  it.alturaLote ??= it.y + it.h - chao
-  const H = simples ? Math.max(2.9, it.alturaLote) : (rnd.chance(0.5) ? rnd.entre(7.6, 8.6) : rnd.entre(4.8, 5.6))
-  const sobrado = H > 6.8
-  const platibanda = !simples && rnd.chance(0.55)
-  const arco = !simples && rnd.chance(0.45) ? 0.22 : 0
-  const calcada = simples ? 0 : CALCADA
-  const parede = it.cor
-  // molduras: brancas em parede tingida, cor de contraste em parede de cal
-  const ehCal = ['#efe6d2', '#f2ebdc', '#f4eee2', '#e9dfc8'].includes(parede)
-  const moldura = ehCal ? rnd.escolha(['#e2c2a8', '#d9cbb0', '#cddbd6', '#e7d3a3']) : '#f3ede0'
-  const esq = rnd.escolha(ESQUADRIAS)
-  const barra = rnd.chance(0.5) ? new THREE.Color(esq).multiplyScalar(0.9).getHex() : new THREE.Color(parede).multiplyScalar(0.84).getHex()
-  const zf = D / 2 // plano da fachada
-
-  // corpo atrás da fachada
-  reboco.caixa(base, 0, H / 2, -PAREDE / 2, F, H, D - PAREDE, parede)
-
-  // vãos: térreo com porta e janelas; sobrado com portas-janelas em cima
-  // a fachada pode ser bem estreita (o lote de 4 m da planta de 1932): os vãos
-  // encolhem para caber, e a casa vira um quarto de janela e porta
-  const portaL = Math.min(simples ? 0.9 : 1.12, F * 0.55)
-  const janelaL = Math.min(simples ? 0.75 : 1.0, F * 0.38)
-  const slots = F < 2.6 ? 1 : (simples ? Math.max(1, Math.min(3, Math.floor(F / 2.2))) : Math.max(2, Math.floor(F / 1.85)))
-  const passo = F / slots
-  const porta = Math.floor(rnd.entre(0, slots))
-  const vaos = []
-  for (let i = 0; i < slots; i++) {
-    const cx = -F / 2 + passo * (i + 0.5)
-    const ehPorta = i === porta
-    if (simples) {
-      vaos.push({ cx, y0: ehPorta ? 0.05 : 0.95, w: ehPorta ? portaL : janelaL, h: ehPorta ? 2.1 : 1.0, porta: ehPorta })
-      if (sobrado) vaos.push({ cx, y0: H - 1.9, w: 0.75, h: 1.0, porta: false })
-      continue
-    }
-    vaos.push({ cx, y0: calcada + (ehPorta ? 0 : 0.95), w: ehPorta ? portaL : janelaL, h: ehPorta ? 2.75 : 1.85, porta: ehPorta })
-    if (sobrado) vaos.push({ cx, y0: calcada + 4.1, w: 1.0, h: 2.35, porta: true, alto: true })
-  }
-
-  // fachada com os vãos furados (espessura PAREDE)
-  const fach = new THREE.Shape()
-  fach.moveTo(-F / 2, 0); fach.lineTo(F / 2, 0); fach.lineTo(F / 2, H); fach.lineTo(-F / 2, H); fach.lineTo(-F / 2, 0)
-  for (const v of vaos) {
-    const furo = new THREE.Path()
-    contornoVao(furo, v.cx, v.y0, v.w, v.h, arco)
-    fach.holes.push(furo)
-  }
-  reboco.add(extrudar(fach, PAREDE), new THREE.Matrix4().copy(base).multiply(new THREE.Matrix4().makeTranslation(0, 0, zf - PAREDE)), parede)
-
-  // embasamento (barrado em relevo) e cunhais nas quinas
-  // o barrado é interrompido nas portas do térreo
-  const portasTerreo = vaos.filter((v) => v.porta && !v.alto).map((v) => [v.cx - v.w / 2 - 0.13, v.cx + v.w / 2 + 0.13]).sort((a, b) => a[0] - b[0])
-  // 2 mm aquém da quina (pisca, 22/10/2026): a ponta do barrado ficava no mesmo plano da face de fora do cunhal e as
-  // duas cores brigavam (z-fighting) vistas da rua do lado
-  let xb = -F / 2 + 0.002
-  for (const [a, b] of [...portasTerreo, [F / 2 - 0.002, F / 2]]) {
-    if (a - xb > 0.05) pecas.caixa(base, (xb + a) / 2, calcada + 0.4, zf + 0.025, a - xb, 0.8, 0.05, barra)
-    xb = b
-  }
-  if (!simples) for (const s of [-1, 1]) pecas.caixa(base, s * (F / 2 - 0.17), (H - 0.6) / 2 + 0.4, zf + 0.03, 0.34, H - 0.6 - 0.8, 0.06, moldura)
-
-  for (const v of vaos) {
-    // interior escuro e quente no fundo do vão
-    interior.caixa(base, v.cx, v.y0 + v.h / 2, zf - PAREDE + 0.03, v.w + 0.1, v.h + 0.3, 0.04, interior === interiorAceso ? '#e6d6bc' : '#3a2a22')
-    // moldura saliente em volta do vão
-    const fora = new THREE.Shape()
-    const folga = Math.min(0.26, F * 0.05)
-    contornoVao(fora, v.cx, v.y0 - 0.12, v.w + folga, v.h + 0.24, arco ? arco + 0.05 : 0)
-    const dentro = new THREE.Path()
-    contornoVao(dentro, v.cx, v.y0, v.w, v.h, arco)
-    fora.holes.push(dentro)
-    pecas.add(extrudar(fora, 0.06), new THREE.Matrix4().copy(base).multiply(new THREE.Matrix4().makeTranslation(0, 0, zf)), moldura)
-    // peitoril (janela) ou soleira (porta)
-    if (!v.porta) pecas.caixa(base, v.cx, v.y0 - 0.05, zf + 0.06, v.w + 0.36, 0.09, 0.2, moldura)
-    else if (!v.alto) pecas.caixa(base, v.cx, calcada + 0.04, zf - 0.05, v.w + 0.1, 0.08, 0.4, '#b9ab90')
-    // folhas de madeira: fechadas, entreabertas ou abertas
-    const sorte = rnd.proximo()
-    const abre = sorte < 0.45 ? 0 : (sorte < 0.8 ? rnd.entre(0.35, 0.9) : rnd.entre(1.3, 1.52))
-    const hf = v.h - (arco ? arco * 0.6 : 0) - 0.04
-    const zDob = zf - 0.1
-    for (const lado of [-1, 1]) {
-      const assimetria = lado === 1 ? 1 : rnd.entre(0.6, 1.1)
-        folha(pecas, base, v.cx + lado * v.w / 2, v.y0 + 0.02, zDob, v.w / 2 - 0.01, hf, abre * assimetria, lado, esq, v.porta, simples)
-    }
-    // sacada de ferro nos vãos de cima de parte dos sobrados
-    if (v.alto && !simples && rnd.chance(0.6)) {
-      pecas.caixa(base, v.cx, v.y0 - 0.05, zf + 0.35, v.w + 0.6, 0.1, 0.7, moldura)
-      const ferro = '#2f2a2e'
-      pecas.caixa(base, v.cx, v.y0 + 0.95, zf + 0.68, v.w + 0.56, 0.04, 0.04, ferro)
-      for (let k = 0; k <= 8; k++) {
-        const bx = v.cx - (v.w + 0.5) / 2 + ((v.w + 0.5) * k) / 8
-        pecas.caixa(base, bx, v.y0 + 0.47, zf + 0.68, 0.025, 0.95, 0.025, ferro)
-      }
-      for (const s of [-1, 1]) for (let k = 1; k <= 2; k++) {
-        pecas.caixa(base, v.cx + s * (v.w + 0.56) / 2, v.y0 + 0.47, zf + 0.35 + (k - 1.5) * 0.3, 0.025, 0.95, 0.025, ferro)
-      }
-    }
-  }
-
-  // friso entre os andares do sobrado
-  if (sobrado) {
-    pecas.caixa(base, 0, calcada + 3.75, zf + 0.06, F, 0.14, 0.12, moldura)
-    pecas.caixa(base, 0, calcada + 3.62, zf + 0.03, F, 0.1, 0.06, moldura)
-  }
-
-  if (platibanda) {
-    // cornija em degraus e platibanda escondendo o telhado
-    const passos = [[0.08, 0.1], [0.16, 0.08], [0.26, 0.1], [0.34, 0.07]]
-    let y = H - 0.5
-    for (const [p, a] of passos) { pecas.caixa(base, 0, y + a / 2, zf + p / 2, F + p * 0.6, a, p, moldura); y += a }
-    reboco.caixa(base, 0, H + 0.3, zf - 0.1, F, 0.6, 0.2, parede)
-    pecas.caixa(base, 0, H + 0.63, zf - 0.07, F + 0.1, 0.07, 0.32, moldura)
-    // ornamento no meio da platibanda (pináculo ou frontão baixo)
-    if (rnd.chance(0.5)) {
-      const fr = new THREE.Shape()
-      fr.moveTo(-0.9, 0); fr.lineTo(0.9, 0); fr.lineTo(0, 0.55); fr.lineTo(-0.9, 0)
-      pecas.add(extrudar(fr, 0.16), new THREE.Matrix4().copy(base).multiply(new THREE.Matrix4().makeTranslation(0, H + 0.65, zf - 0.17)), moldura)
-    }
-    // telhado atrás da platibanda: a cumeeira passa por cima dela (como nas fotos)
-    const telhaP = new THREE.Color(CAL.telha).multiplyScalar(rnd.entre(0.78, 1.0)).getHex()
-    const P1 = { add: (g, m, h) => telhas.add(g, m, h), caixa: (...a) => telhas.caixa(...a), empenas: [] }
-    const baseP = new THREE.Matrix4().copy(base).multiply(new THREE.Matrix4().makeTranslation(0, 0, -0.35))
-    telhado(P1, baseP, F - 0.4, D - 0.9, H + 0.05, 0.05, 0.36, rnd.chance(0.6), telhaP)
-    for (const [tri, m] of P1.empenas) reboco.add(tri, m, parede)
-  } else {
-    // beiral: telhado de duas ou quatro águas com telha canal à vista
-    const beiral = simples ? 0.45 : 0.7
-    const telhaB = new THREE.Color(CAL.telha).multiplyScalar(rnd.entre(0.75, 1.05)).getHex()
-    const P2 = { add: (g, m, h) => telhas.add(g, m, h), caixa: (...a) => telhas.caixa(...a), empenas: [] }
-    telhado(P2, base, F, D, H, beiral, simples ? 0.3 : 0.36, simples ? rnd.chance(0.3) : rnd.chance(0.5), telhaB)
-    for (const [tri, m] of P2.empenas) reboco.add(tri, m, parede)
-    // testeira sob o beiral (sombra forte na parede)
-    pecas.caixa(base, 0, H - 0.06, zf + 0.06, F, 0.12, 0.1, moldura)
-  }
-
-  // fundos: casa de verdade tem janela para o quintal (fechada, sem furo na parede)
-  const costas = new THREE.Matrix4().copy(base).multiply(new THREE.Matrix4().makeRotationY(Math.PI))
-  const nCostas = Math.max(1, Math.floor(F / 2.6))
-  const andaresCostas = sobrado ? [simples ? 0.95 : calcada + 1.0, H - (simples ? 1.9 : 3.0)] : [simples ? 0.95 : calcada + 1.0]
-  for (let i = 0; i < nCostas; i++) {
-    if (rnd.chance(0.25)) continue
-    const cx = -F / 2 + (F / nCostas) * (i + 0.5) + rnd.entre(-0.3, 0.3)
-    for (const y0 of andaresCostas) {
-      const w = simples ? 0.7 : 0.9
-      const h = simples ? 0.9 : 1.4
-      for (const [dx, dy, sx, sy] of [[0, -0.05, w + 0.2, 0.1], [0, h + 0.05, w + 0.2, 0.1], [-(w / 2 + 0.05), h / 2, 0.1, h + 0.2], [w / 2 + 0.05, h / 2, 0.1, h + 0.2]]) {
-        pecas.caixa(costas, cx + dx, y0 + dy, D / 2 + 0.03, sx, sy, 0.06, moldura)
-      }
-      pecas.caixa(costas, cx, y0 + h / 2, D / 2 + 0.02, w, h, 0.04, esq)
-      pecas.caixa(costas, cx, y0 + h / 2, D / 2 + 0.045, 0.025, h, 0.01, new THREE.Color(esq).multiplyScalar(0.7).getHex())
-    }
-  }
-
-  // altura e base reais (árvores e vasos usam) e marca de que a casa já tem fachada própria
-  it.y = chao
-  it.h = H + (platibanda ? 1.6 : 2.0)
-  it.detalhado = true
-  // dados da fachada para a cenografia (lampião, cadeiras na calçada): ver cenografia.js
-  const porta1 = vaos.find((v) => v.porta && !v.alto)
-  it.fachada = { ang: ang + it.rot, F, D, chao, H, simples, sobrado, portaX: porta1 ? porta1.cx : 0, calcada }
-  if (simples) return
-  // calçada alta com meio-fio, e o deck para o personagem subir
-  const zc = zf + LARG_CALCADA / 2
-  // a calçada acaba onde o meio-fio começa (pisca, 22/10/2026): com as duas caixas até a mesma beira, a frente e o topo
-  // ficavam no mesmo plano e as duas cores brigavam pixel a pixel (z-fighting) ao longo da rua
-  pecas.caixa(base, 0, CALCADA / 2, zf + (LARG_CALCADA - MEIO_FIO) / 2, F, CALCADA, LARG_CALCADA - MEIO_FIO, rnd.escolha(['#cdbb9c', '#c8b596', '#d3c3a5']))
-  pecas.caixa(base, 0, CALCADA / 2 - 0.02, zf + LARG_CALCADA - MEIO_FIO / 2, F, calcada + 0.04, MEIO_FIO, '#a99b84')
-  const centro = new THREE.Vector3(0, 0, zc).applyMatrix4(base)
-  if (SO_PLANEJAR) adicionarDeck(centro.x, centro.z, F / 2, LARG_CALCADA / 2, ang + it.rot, chao + CALCADA)
-}
-
-// só o planejamento de uma casa (sem geometria), para o teste do kit (testes/unidade/kit1932.test.js) conferir que
-// pecasDaCasa sorteia na mesma ordem
-export function planejarCasa(it, rnd, simples) {
-  const antes = SO_PLANEJAR
-  SO_PLANEJAR = true
-  try {
-    casa(it, { reboco: new Pilha(), pecas: new Pilha(), interior: new Pilha(), aceso: new Pilha(), telhas: new Pilha() }, rnd, simples)
-  } finally { SO_PLANEJAR = antes }
-}
 
 // Material de reboco: cor por vértice, pincelada (pintar) e desgaste preso ao mundo:
 // salitre subindo da base e cal descascada mostrando a taipa.
@@ -577,8 +266,11 @@ export function materiaisDasCasas() {
   }
 }
 
+// os nomes das malhas de cada pilha (a ordem de PILHAS é a ordem das malhas no grupo)
+const NOME_MALHA = { reboco: 'casas-reboco', pecas: 'casas-pecas', interior: 'casas-interior', aceso: 'casas-interior-aceso', telhas: 'casas-telhas' }
+const MB = 1048576
+
 export function criarCasas(cena, casario, morro) {
-  const rnd = criarAleatorio(1932)
   const { reboco: matReboco, rebocoMorro: matRebocoMorro, pecas: matPecas, telhas: matTelhas } = materiaisDasCasas()
   // a casa detalhada é a versão de perto da troca por pontilhado (render/dissolver.js); a caixa, a de longe
   for (const m of [matReboco, matRebocoMorro, matPecas, matTelhas]) marcarDissolver(m, -1, faixasDissolver.casas, 'bloco')
@@ -590,41 +282,185 @@ export function criarCasas(cena, casario, morro) {
     if (!blocos.has(k)) {
       const kx = Math.floor(it.x / TAM_BLOCO)
       const kz = Math.floor(it.z / TAM_BLOCO)
-      blocos.set(k, { simples, reboco: new Pilha(), pecas: new Pilha(), interior: new Pilha(), aceso: new Pilha(), malhas: [], longe: [], x0: kx * TAM_BLOCO, z0: kz * TAM_BLOCO, perto: true })
+      blocos.set(k, { chave: k, simples, itens: [], malhas: [], longe: [], x0: kx * TAM_BLOCO, z0: kz * TAM_BLOCO, perto: false, montado: false })
     }
     return blocos.get(k)
   }
-  // cada casa tem o próprio sorteio: montar agora ou depois dá a mesma casa
-  const semente = (i) => criarAleatorio(1932 + i * 7919)
+  // cada casa tem o próprio sorteio: montar agora ou depois (ou no worker) dá a mesma casa. O planejamento (altura,
+  // fachada, deck da calçada) é feito aqui, na carga, para todas
   const todas = [...casario.map((it) => [it, false]), ...morro.map((it) => [it, true])]
-  SO_PLANEJAR = true
-  const vazio = () => ({ reboco: new Pilha(), pecas: new Pilha(), interior: new Pilha(), aceso: new Pilha(), telhas: new Pilha() })
   todas.forEach(([it, simples], i) => {
-    const b = bloco(it, simples)
-    casa(it, vazio(), semente(i), simples)
-    ;(b.itens ||= []).push([it, i])
+    const semente = 1932 + i * 7919
+    planejarCasa(it, criarAleatorio(semente), simples)
+    bloco(it, simples).itens.push({ it, semente, simples })
   })
-  SO_PLANEJAR = false
-  void rnd
   // interior aceso: escuro de dia, candeeiro quente à noite (não recebe luz; brilha no filtro)
   const matAceso = luzFixa(new THREE.MeshBasicMaterial({ vertexColors: true }), 0.6, globais.uNoite)
-  const montarBloco = (b) => {
-    const pilhas = vazio()
-    for (const [it, i] of b.itens) casa(it, pilhas, semente(i), b.simples)
-    const r = pilhas.reboco.malha(b.simples ? matRebocoMorro : matReboco, 'casas-reboco')
-    const p = pilhas.pecas.malha(matPecas, 'casas-pecas')
-    const i = pilhas.interior.malha(matPecas, 'casas-interior')
-    const a = pilhas.aceso.malha(matAceso, 'casas-interior-aceso')
-    const t = pilhas.telhas.malha(matTelhas, 'casas-telhas')
-    for (const m of [i, a]) if (m) m.castShadow = false
-    // a malha fica centrada no bloco: a origem dela é a âncora da troca por pontilhado (render/dissolver.js, 'bloco')
-    const cx = b.x0 + TAM_BLOCO / 2, cz = b.z0 + TAM_BLOCO / 2
-    for (const m of [r, p, i, a, t]) if (m) { m.geometry.translate(-cx, 0, -cz); m.position.set(cx, 0, cz); m.updateMatrixWorld(true) }
-    for (const m of [r, p, i, a, t]) if (m) { m.visible = b.perto; grupo.add(m); b.malhas.push(m); registrarEstatico(m) }
-    b.montado = true
-    if (b.perto) for (const m of b.longe) m.visible = false
+  const materialDa = (nome, b) => (nome === 'reboco' ? (b.simples ? matRebocoMorro : matReboco) : nome === 'aceso' ? matAceso : nome === 'telhas' ? matTelhas : matPecas)
+  // a malha fica centrada no bloco: a origem dela é a âncora da troca por pontilhado (render/dissolver.js, 'bloco')
+  const centro = (b) => [b.x0 + TAM_BLOCO / 2, b.z0 + TAM_BLOCO / 2]
+  const bytesDe = (dados) => {
+    let n = 0
+    for (const d of Object.values(dados)) n += d.pos.byteLength + d.nor.byteLength + d.cor.byteLength + d.chao.byteLength
+    return n
   }
-  for (const b of blocos.values()) { b.perto = false; b.montado = false }
+
+  // As malhas do bloco, com os arrays prontos (gerados aqui ou no worker, src/mundo/casa1932.js gerarBloco). A geometria e
+  // a esfera saem iguais às do caminho de antes (testes/unidade/quarteirao-geometria.test.js); a esfera vem pronta, e o
+  // three não percorre os vértices no quadro em que o bloco aparece.
+  function publicar(b, dados) {
+    const [cx, cz] = centro(b)
+    const visivel = b.perto && !b.unidade?.suspenso
+    for (const nome of PILHAS) {
+      const d = dados[nome]
+      if (!d) continue
+      const g = new THREE.BufferGeometry()
+      g.setAttribute('position', new THREE.BufferAttribute(d.pos, 3))
+      g.setAttribute('normal', new THREE.BufferAttribute(d.nor, 3))
+      g.setAttribute('color', new THREE.BufferAttribute(d.cor, 3))
+      g.setAttribute('aChao', new THREE.BufferAttribute(d.chao, 1))
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3().fromArray(d.esfera.centro), d.esfera.raio)
+      const m = new THREE.Mesh(g, materialDa(nome, b))
+      m.name = NOME_MALHA[nome]
+      m.castShadow = nome !== 'interior' && nome !== 'aceso'
+      m.receiveShadow = true
+      m.position.set(cx, 0, cz)
+      m.updateMatrixWorld(true)
+      m.visible = visivel
+      grupo.add(m)
+      b.malhas.push(m)
+      registrarEstatico(m)
+    }
+    b.montado = true
+    b.gerador = b.dados = null
+    b.comCaixa = b.recorta = undefined // o laço refaz a caixa e o recorte neste quadro (sem um quadro de buraco)
+    if (visivel) for (const m of b.longe) m.visible = false
+  }
+  // o bloco inteiro de uma vez (montagemOrcamentoMs 0: como era antes)
+  const montarBloco = (b) => publicar(b, gerarBlocoInteiro(b.itens, ...centro(b)))
+
+  // ---- montagem com orçamento por quadro (docs/specs/2026-12-09-montagem-casas-orcamento.md) ----
+  // Cada bloco pedido é uma unidade da fila: ou avança o gerador da geometria (sem worker) dentro do que sobra do
+  // orçamento, ou publica as malhas com os arrays que o worker mandou. A publicação respeita o orçamento de bytes do
+  // quadro (a subida para a placa acontece no primeiro desenho da malha).
+  const fila = criarFilaMontagem()
+  const agora = () => performance.now()
+  let worker = null
+  let workerQuebrado = false
+  let emVoo = null // o bloco que o worker está gerando (um por vez)
+  const esperamWorker = new Set()
+  let bytesQuadro = 0
+  let limiteBytes = 16 * MB
+  let alvo = null // o destino do teletransporte (prefetch)
+
+  function enfileirar(b, tipo) {
+    fila.enfileirar(b.chave, (resto) => passo(b, resto), { prioridade: b.prioridade ?? 0, tipo })
+  }
+  function tentarPublicar(b) {
+    const bytes = bytesDe(b.dados)
+    if (bytesQuadro > 0 && bytesQuadro + bytes > limiteBytes) return
+    bytesQuadro += bytes
+    publicar(b, b.dados)
+    fila.remover(b.chave)
+  }
+  function passo(b, resto) {
+    if (b.montado) { fila.remover(b.chave); return }
+    const t0 = agora()
+    if (b.gerador) {
+      let r
+      do { r = b.gerador.next() } while (!r.done && agora() - t0 < resto)
+      if (!r.done) return
+      b.gerador = null
+      b.dados = r.value
+      enfileirar(b, 'publicar') // daqui em diante a unidade é barata: a fila aprende o custo pelo tipo
+      if (agora() - t0 >= resto) return
+    }
+    if (b.dados) tentarPublicar(b)
+  }
+  function gerarAqui(b) {
+    b.gerador = gerarBloco(b.itens, ...centro(b))
+    enfileirar(b, 'gerar')
+  }
+  function quebrou(erro) {
+    if (workerQuebrado) return
+    workerQuebrado = true
+    console.warn('casas: o worker da montagem falhou; a geometria volta a ser gerada na thread do jogo', erro?.message ?? erro)
+    try { worker?.terminate() } catch { /* já foi */ }
+    worker = null
+    const voltam = [...esperamWorker]
+    if (emVoo) voltam.push(emVoo)
+    esperamWorker.clear()
+    emVoo = null
+    for (const b of voltam) if (!b.montado) gerarAqui(b)
+  }
+  function usarWorker(cfg) {
+    if (workerQuebrado || cfg?.desempenho?.montagemWorker === false || typeof Worker === 'undefined') return false
+    if (worker) return true
+    try {
+      worker = new Worker(new URL('./gerador-bloco.worker.js', import.meta.url), { type: 'module' })
+      worker.onmessage = (e) => {
+        const b = emVoo
+        if (!b || b.chave !== e.data?.id) return
+        emVoo = null
+        if (b.montado) return // montado sem orçamento enquanto esperava (a chave do painel mudou)
+        b.dados = e.data.pilhas
+        enfileirar(b, 'publicar')
+      }
+      worker.onerror = quebrou
+      worker.onmessageerror = quebrou
+      return true
+    } catch (erro) {
+      quebrou(erro)
+      return false
+    }
+  }
+  function despachar() {
+    if (!worker || emVoo || !esperamWorker.size) return
+    let b = null
+    for (const x of esperamWorker) if (!b || x.prioridade < b.prioridade) b = x
+    esperamWorker.delete(b)
+    emVoo = b
+    const [cx, cz] = centro(b)
+    try {
+      worker.postMessage({ id: b.chave, casas: b.itens.map((c) => ({ it: loteParaGerar(c.it), semente: c.semente, simples: c.simples })), cx, cz })
+    } catch (erro) { quebrou(erro) }
+  }
+  function pedir(b, cfg, prioridade) {
+    b.pedido = true
+    b.prioridade = prioridade
+    if (usarWorker(cfg)) esperamWorker.add(b)
+    else gerarAqui(b)
+  }
+  // a chave mudou para 0 no meio: o que estava pendente sai da fila e é montado do jeito de antes
+  function cancelar(b) {
+    fila.remover(b.chave)
+    esperamWorker.delete(b)
+    b.gerador = b.dados = null
+    b.pedido = false
+  }
+
+  // As malhas de aquecimento (R9): uma invisível por material das casas. Os blocos são montados depois do primeiro
+  // desenho, e o preaquecerWebgpu (render/renderizador.js) só compila o que está na cena: sem elas o programa das casas
+  // compilaria no quadro em que o primeiro bloco aparece. O preaquecer liga tudo para um desenho e devolve como estava.
+  {
+    const p = new Pilha()
+    p.caixa(new THREE.Matrix4(), 0, 0, 0, 0.01, 0.01, 0.01, '#ffffff')
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.BufferAttribute(p.pPos.slice(0, p.n * 3), 3))
+    g.setAttribute('normal', new THREE.BufferAttribute(p.pNor.slice(0, p.n * 3), 3))
+    g.setAttribute('color', new THREE.BufferAttribute(p.pCor.slice(0, p.n * 3), 3))
+    g.setAttribute('aChao', new THREE.BufferAttribute(p.pChao.slice(0, p.n), 1))
+    for (const [mat, nome] of [[matReboco, 'reboco'], [matRebocoMorro, 'reboco-morro'], [matPecas, 'pecas'], [matTelhas, 'telhas'], [matAceso, 'aceso']]) {
+      const m = new THREE.Mesh(g, mat)
+      m.name = `casas-aquecimento-${nome}`
+      m.visible = false
+      m.castShadow = true
+      m.receiveShadow = true
+      m.position.set(0, -500, 0)
+      m.userData.aquecimento = true
+      grupo.add(m)
+    }
+  }
   // a câmera colide com caixas simples, uma por casa (invisíveis). Raio contra a malha detalhada
   // testava centenas de milhares de triângulos por quadro e derrubava o jogo para 40 ms.
   const caixas = []
@@ -689,7 +525,17 @@ export function criarCasas(cena, casario, morro) {
         } else im.visible = true
       }
     },
-    // porQuadro (cfg.desempenho.casasPorQuadro): quantos blocos de casas detalhadas montar por quadro
+    // Fase 1: o destino do teletransporte (main.js irPara) entra na frente da fila
+    prefetch(x, z) { alvo = { x, z } },
+    // para o painel, o rastreador e os testes
+    estadoMontagem() {
+      let montados = 0
+      for (const b of blocos.values()) if (b.montado) montados++
+      return { pendentes: fila.pendentes + esperamWorker.size + (emVoo ? 1 : 0), montados, blocos: blocos.size, worker: !!worker }
+    },
+    // porQuadro (cfg.desempenho.casasPorQuadro): quantos blocos de casas detalhadas montar por quadro, sem orçamento
+    // cfg.desempenho.montagemOrcamentoMs > 0: a montagem passa pela fila com esse orçamento (ms por quadro); 0, ou
+    // sem cfg (a bancada do kit), monta o bloco inteiro no quadro em que ele entra, como era antes
     atualizar(camera, porQuadro = 2, cfg = null) {
       matAceso.color.copy(escuro).lerp(quente, globais.uNoite.value)
       if (!camera) return
@@ -702,22 +548,48 @@ export function criarCasas(cena, casario, morro) {
       let montou = 0
       const entra = PERTO + FAIXA
       muitoLonge.atualizar(camera, entra + 8)
+      const des = cfg?.desempenho
+      const orcamento = cfg ? Math.max(0, des?.montagemOrcamentoMs ?? 4) : 0
+      const antecipar = Math.max(0, des?.montagemAnteciparM ?? 96)
+      // o trabalho da fila primeiro: o bloco que ficar pronto já tem a visibilidade decidida no laço deste quadro
+      if (orcamento > 0) {
+        bytesQuadro = 0
+        limiteBytes = Math.max(0, des?.montagemUploadMB ?? 16) * MB
+        const r = fila.processar({ orcamentoMs: orcamento })
+        if (r.feitos) marcar('montagem', { feitos: r.feitos, ms: Math.round(r.ms * 10) / 10, resto: r.resto })
+      }
+      let destinoPendente = false
       for (const b of blocos.values()) {
-        if (b.unidade?.suspenso) continue
         const dx = Math.max(b.x0 - cx, 0, cx - (b.x0 + TAM_BLOCO))
         const dz = Math.max(b.z0 - cz, 0, cz - (b.z0 + TAM_BLOCO))
         const d = Math.hypot(dx, dz)
         const perto = b.perto ? d < entra + 8 : d < entra // folga para não piscar na divisa
+        if (orcamento > 0 && !b.montado) {
+          // pede o bloco de perto, o do anel à frente (montagemAnteciparM) e o do destino do teletransporte; o mais
+          // perto vai antes, e o destino antes de todos. Vale também para o bloco suspenso na célula de muito longe:
+          // a malha nasce escondida e o laço decide quando ele voltar
+          const dAlvo = alvo ? Math.hypot(Math.max(b.x0 - alvo.x, 0, alvo.x - (b.x0 + TAM_BLOCO)), Math.max(b.z0 - alvo.z, 0, alvo.z - (b.z0 + TAM_BLOCO))) : Infinity
+          const noDestino = dAlvo < entra + antecipar
+          if (noDestino) destinoPendente = true
+          const prioridade = noDestino ? -1e6 + dAlvo : d
+          if (!b.pedido) {
+            if (perto || d < entra + antecipar || noDestino) pedir(b, cfg, prioridade)
+          } else {
+            b.prioridade = prioridade
+            fila.mudarPrioridade(b.chave, prioridade)
+          }
+        }
+        if (b.unidade?.suspenso) continue
         // a caixa ainda aparece (pontilhada) enquanto o bloco não entrou todo em PERTO - w
         const caixa = FAIXA > 0 && d > PERTO - FAIXA
-        // bloco perto e ainda não montado: monta agora (no máximo porQuadro por quadro; 25/10/2026: cada bloco leva
-        // 150 a 300 ms na T4, e dois no mesmo quadro davam o pico de ~650 ms depois de um teleporte)
-        if (perto && !b.montado) {
+        // sem orçamento: bloco perto e ainda não montado é montado agora (no máximo porQuadro por quadro; 25/10/2026:
+        // cada bloco leva 150 a 300 ms na T4, e dois no mesmo quadro davam o pico de ~650 ms depois de um teleporte)
+        if (orcamento <= 0 && perto && !b.montado) {
           if (montou >= porQuadro) continue
+          if (b.pedido) cancelar(b)
           b.perto = true
           montarBloco(b)
           montou++
-          b.comCaixa = b.recorta = undefined // a caixa e o recorte já neste quadro (sem um quadro de buraco)
         }
         const comCaixa = !(perto && b.montado) || caixa
         const recorta = perto && b.montado && caixa
@@ -731,6 +603,10 @@ export function criarCasas(cena, casario, morro) {
           m.material = (recorta ? b.matDissolver?.get(m) : null) ?? b.matLonge?.get(m) ?? m.material
         }
       }
+      // o destino vale até os blocos dele ficarem prontos; depois a ordem volta a ser só a distância
+      if (alvo && !destinoPendente) alvo = null
+      // o worker leva um bloco por vez, o de menor prioridade (o destino e o mais perto primeiro)
+      if (orcamento > 0) despachar()
     },
   }
 }
