@@ -329,12 +329,21 @@ export function criarCasas(cena, casario, morro) {
       m.visible = visivel
       grupo.add(m)
       b.malhas.push(m)
-      registrarEstatico(m)
     }
+    // S2 (revisão, 09/12): a malha entra no registro dos parados só quando aparece. Registrar o bloco escondido (anel,
+    // destino do teletransporte) mudava a assinatura dos estáticos e o cache-sombra-gpu.js redesenhava o mapa dos
+    // parados e o do sol duas vezes por bloco antecipado. Sem orçamento o bloco nasce visível: registra já, como antes
+    b.semRegistro = true
+    if (visivel) registrarMalhas(b)
     b.montado = true
     b.gerador = b.dados = null
     b.comCaixa = b.recorta = undefined // o laço refaz a caixa e o recorte neste quadro (sem um quadro de buraco)
     if (visivel) for (const m of b.longe) m.visible = false
+  }
+  function registrarMalhas(b) {
+    if (!b.semRegistro) return
+    b.semRegistro = false
+    for (const m of b.malhas) registrarEstatico(m)
   }
   // o bloco inteiro de uma vez (montagemOrcamentoMs 0: como era antes)
   const montarBloco = (b) => publicar(b, gerarBlocoInteiro(b.itens, ...centro(b)))
@@ -598,6 +607,7 @@ export function criarCasas(cena, casario, morro) {
         b.comCaixa = comCaixa
         b.recorta = recorta
         for (const m of b.malhas) m.visible = perto
+        if (perto) registrarMalhas(b) // a primeira vez que o bloco aparece (S2)
         for (const m of b.longe) {
           m.visible = comCaixa
           m.material = (recorta ? b.matDissolver?.get(m) : null) ?? b.matLonge?.get(m) ?? m.material
