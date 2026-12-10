@@ -40,6 +40,7 @@ export class CameraTerceiraPessoa {
     this._desejado = new THREE.Vector3() // onde a câmera quer ficar (o corpo + a altura)
     this._hits = [] // os acertos do raio (o raycaster preenche a lista que passamos)
     this._livre = 0 // quanto espaço livre o feixe achou (o último livreEm)
+    this.cinema = null // modo de cinema das cenas (src/narrativa/camera-cinema.js); null = só seguir, como sempre
 
     let arrastando = false
     let ux = 0
@@ -153,6 +154,12 @@ export class CameraTerceiraPessoa {
     if (Math.abs(this.camera.fov - fov) > 0.01) {
       this.camera.fov = fov
       this.camera.updateProjectionMatrix()
+    }
+    // câmera de cinema (src/narrativa/camera-cinema.js): só existe com cena; mistura por cima da pose de seguir e,
+    // com peso 0, não mexe em nada
+    if (this.cinema) {
+      this.cinema.atualizar(dt)
+      this.cinema.aplicar(this.camera)
     }
   }
 }
