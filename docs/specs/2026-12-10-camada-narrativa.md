@@ -301,6 +301,39 @@ aviso: marca "teste.viu": é escrita e nunca é lida
 fluxo sem erro
 ```
 
+### Depois da revisão de contexto limpo (10/12/2026, .workers/narrativa/revisao.md)
+Cada achado com teste próprio em `testes/unidade/`, visto falhando antes da correção:
+
+| Achado | Teste (vermelho) | Correção |
+|---|---|---|
+| S1 erro em porta congelava o jogo (3600 quadros lançando) | `narrativa-erro-passo.test.js`, 18572ca: `expected 300 to be +0` | 2add184 |
+| S2 tecla 9 com 2 opções escolhia a 2 | `narrativa-escolha-fora.test.js`, 44b96ed: `expected null to be 'escolha'` | 0cd6243 |
+| S3 testador dava como alcançável perto de ninguém e área vazia; hora 25 disparava | `narrativa-fluxo-gatilhos.test.js`, 0d01e96: 5 falhas | 117cdb9 |
+| S4 borda gasta por cena que não tocou (decisão do orquestrador, R3 e R4) | `narrativa-borda.test.js`, d43f6bf: `expected [ 'alta' ] to deeply equal [ 'alta', 'baixa' ]` | f3bce50 |
+| S5 migração que lança derrubava carregar(); versao -1 travava o save | `narrativa-save-ruim.test.js`, ce3f7b2: 7 falhas | e6a4114 |
+| Notas: Z e C na cena; cinema calculando depois da cena | `narrativa-teclas-cinema.test.js`, 849b43d: 4 falhas | ebb61b4 |
+
+Suíte inteira e build depois das correções:
+```
+$ npx vitest run --hookTimeout=60000 --testTimeout=60000
+ Test Files  130 passed | 1 skipped (131)
+      Tests  763 passed | 4 skipped (767)
+   Duration  170.76s
+$ npx vite build --base=/maresia/ --outDir /tmp/claude-1001/narrativa-dist --emptyOutDir
+/tmp/claude-1001/narrativa-dist/assets/jogo-Dw6c3RPD.js   24.95 kB │ gzip: 9.16 kB
+✓ built in 1m 1s
+$ node scripts/testar-fluxo.mjs
+aviso: marca "teste.viu": é escrita e nunca é lida
+fluxo sem erro
+```
+
+Notas da revisão que ficam como nota (não testadas aqui; como verificar):
+- Relógio parado depois de recarregar no meio da cena: o painel (H) grava `cfg.tempo.pausado` que a cena pôs. No Mac:
+  `?cena=teste-dois-bonecos`, H, mudar um ajuste, F5, conferir `maresia.cfg.tempo.pausado`.
+- Ator sem `sai` fica no mundo com a última ordem (o `seguir` continua): é o caso da família; decidir ao escrever cenas.
+- Recarregar no meio da cena perde as marcas dela (o save é no fim) e a cena `umaVez` volta a tocar.
+- `AnimationMixer` dos bonecos sem `uncacheRoot` ao sair: vazamento pequeno em sessão longa.
+
 ### O que não foi feito e pode dar errado
 - Nada foi visto numa tela: balão, papel, bonecos e câmera de cinema só foram testados por lógica (sem GPU no lab).
   O eval de uso 1 a 5 (seção 14) precisa rodar no Mac antes de publicar.
