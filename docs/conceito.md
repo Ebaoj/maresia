@@ -1,3 +1,8 @@
+> **ARQUIVO (10/12/2026).** Este conceito de 21/10 foi substituído pelo recomeço da história de 09/12/2026
+> (jogo de jornada pelo sertão até Fortaleza, Fortaleza dos sonhos, o campo só como final). Notas do Joabe em
+> `~/Projetos/agentes/maresia-jogo/historia/2026-12-09-recomeco.md` (fora do repositório); resumo em
+> `docs/ROADMAP.md` §1. Fica aqui para comparar depois; não guiar cenas novas por ele.
+
 # Conceito narrativo (21/10/2026)
 
 Definido com o Joabe em 21/10/2026, substituindo o conceito de 16/10 (registro no fim do arquivo).

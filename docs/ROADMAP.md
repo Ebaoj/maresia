@@ -1,170 +1,215 @@
-# Roadmap do Maresia (RASCUNHO de 09/12/2026, para o Joabe revisar)
+# Roadmap do Maresia (10/12/2026)
 
-Estado de 09/12. Cada item traz a fonte. Onde as fontes não dizem nada, está escrito "sem definição".
+Estado de 10/12, depois do recomeço da história (09/12). Cada item traz a fonte. Onde as fontes não dizem nada, está
+escrito "sem definição". Marcação de cada parte:
+- **DECIDIDO**: o Joabe já disse, com a fonte ao lado.
+- **PROPOSTA**: ideia do agente, esperando o Joabe. Nada marcado assim é decisão.
+
 Palavras usadas aqui:
 - **PBR**: o visual realista (luz física e texturas de verdade). É o padrão desde 02/12; `?pbr=0` abre o visual pintado antigo.
 - **Tripo**: o gerador de modelos 3D que fez o neto que está no jogo (modelo `neto-tripo-u10`).
 - **T4**: a máquina com placa de vídeo na AWS onde se mede o desempenho; com carga, imita o Mac em uso.
 - **Bancada**: as páginas de teste do repositório (`bancada/`), fora do jogo.
 - **p90 / p99**: 90% / 99% dos quadros saem abaixo desse tempo.
+- **Recomeço**: as notas do Joabe de 09/12 em `~/Projetos/agentes/maresia-jogo/historia/2026-12-09-recomeco.md`
+  (fora deste repositório). O `docs/conceito.md` de 21/10 virou arquivo.
 
-## 1. Meta: o que é "pronto para jogar"
+## 1. O jogo agora (DECIDIDO, recomeço de 09/12)
 
-As fontes definem a meta técnica, mas não a de conteúdo. **Técnica**, valendo no WebGPU (épico leve, aprovado em 30/11,
-`docs/decisoes.md`): abrir em menos de 10 s, memória de JavaScript abaixo de 600 MB, menos de 1 milhão de triângulos e
-de 300 chamadas de desenho por quadro, andando a 60 fps (metade dos quadros) e nenhum quadro acima de 50 ms fora a troca
-de área. A máquina alvo é o MacBook Air M1 de 8 GB do Joabe. A meta dele de 01/12 é mais dura: com ele usando o Mac,
-todos os quadros dentro de 16,7 ms (60 fps); na T4 com carga, p90 perto de 12 ms e p99 abaixo de 16,7 ms
-(memória maresia-busca, 01/12). **Conteúdo: sem definição.** Proposta, **DECISÃO DO JOABE**: a primeira demo é o
-começo do Ato 1 (chegar pela Estação Central, andar com o avô até o Campo do Urubu e ver a ficha ser escrita errada),
-no visual PBR, com o neto retirante, sem tela de derrota (`docs/conceito.md`).
+- **Jogo de jornada.** Uma família de retirantes (pai, mãe, avô, irmã e talvez um gato) atravessa o sertão do Ceará em
+  1932 até Fortaleza. A maior parte do jogo é sertão e caminho; a Fortaleza construída aparece pouco. Fonte: recomeço,
+  "Ideia de estrutura" e "Decisões do Joabe".
+- **O chão que brilha.** "Um terreno tão seco, tão seco, que o chão brilha iluminado pelo sol quente, branco. Que
+  ferve. É absurdamente lindo, bonito, deslumbrante, mas inóspito." Fonte: recomeço, item 6.
+- **Fortaleza dos sonhos.** À noite, o menino sonha com Fortaleza: licença poética que usa a cidade já construída.
+  Fonte: recomeço, "Decisões do Joabe".
+- **O fim.** Eles veem a Fortaleza real de longe, à noite, iluminada e com barulhos. De manhã cedo são encurralados e
+  levados ao campo. O campo é só o final. Fonte: recomeço, "Fim (Joabe)".
+- **Tom.** "É o forró. É Asa Branca. Melodia dançante em uma letra trágica." Fonte: recomeço, item 5.
+- **Em aberto (o Joabe vai pensar):** o que o jogador faz com as mãos no caminho; o que fica entre o menino e o querer;
+  "neto" de quem. Fonte: recomeço, "Pendentes". A história ele faz no ritmo dele; o foco agora é o técnico (memória
+  maresia-jogo, 10/12).
 
-## 2. Onde estamos (09/12)
+## 2. Meta: o que é "pronto para jogar"
 
-- No ar no GitHub Pages (publica a `main`): PBR padrão e etapa 2 (grama, árvores, fachadas, areia, céu, mar), o neto
-  do Tripo jogável com a câmera na altura dele, o conserto do céu preto (15481cf) e o pacote de desempenho E1 a E9
-  (f7764ae).
-- Desempenho abaixo do jogável no Mac: 43 fps e 23 ms no último print (antes do pacote); agora ele vê 30 fps. O código
-  não tem teto de fps; a suspeita é a economia de energia do Chrome ou da bateria (memória maresia-jogo, 09/12).
-- Trancos de 150 a 860 ms ao entrar num quarteirão novo: o bloco de casas é montado inteiro num quadro só
-  (`.workers/perf-balanco.md` §4). Em andamento: a montagem com orçamento por quadro (ramo `perf/montagem-casas`,
-  teste em c2b400b, código ainda sem commit).
-- Personagem escrito em código, só na bancada: rosto aprovado em 02/12 (`bancada/ref/rosto-aprovado-0212.png`, fora do
-  git) e forma destilada do Tripo (dc2a88b). No jogo segue o neto do Tripo.
-- História: o roteiro de 21/10 existe em texto (`docs/conceito.md`); nada dele está no jogo ainda (busca por
-  "caderno" em `src/` não acha nada).
+**Técnica (DECIDIDO).** Valendo no WebGPU (épico leve, aprovado em 30/11, `docs/decisoes.md`): abrir em menos de 10 s,
+memória de JavaScript abaixo de 600 MB, menos de 1 milhão de triângulos e de 300 chamadas de desenho por quadro, andando
+a 60 fps (metade dos quadros) e nenhum quadro acima de 50 ms fora a troca de área. A máquina alvo é o MacBook Air M1 de
+8 GB do Joabe. A meta dele de 01/12 é mais dura: com ele usando o Mac, todos os quadros dentro de 16,7 ms (60 fps); na
+T4 com carga, p90 perto de 12 ms e p99 abaixo de 16,7 ms (memória maresia-busca, 01/12).
 
-## 3. Trilhas
+**Conteúdo (PROPOSTA).** A primeira demo é um trecho da jornada no sertão, de dia, mais um sonho com Fortaleza à noite,
+no visual PBR. Ver M5 e D1.
 
-### Performance
-Feito: pacote de luz sem pincelada na tela (quadro de 36 para 18 ms no Mac, 3a663a6); WebGPU padrão (8821f50);
-E1 a E9, consertos de sombra, cópias de longe e percurso da cena (na T4 com carga: 23 a 25 para 43 fps, f7764ae).
-Próximo marco: M1.
-1. Descobrir os 30 fps no Mac (na tomada, sem economia de energia, ms do contador). Por quê: sem isso nenhuma medida do
-   Mac vale. Fonte: memória maresia-jogo, 09/12.
-2. Montagem das casas com orçamento por quadro. Por quê: em outubro tirou todos os quadros acima de 100 ms (pior de 271
-   para 49 ms) e se perdeu no revert de 31/10. Fonte: 78bd4b6; `.workers/perf-balanco.md` §2.3 e §5.
-3. Gravador de engasgos (`?engasgos`) rodando no Mac. Por quê: o p99 de 31 ms não tem causa conhecida; na T4 sem carga o
-   jogo anda a 60 fps. Fonte: perf-balanco §5.5.
-4. Governador de resolução preso em 0,75. Por quê: a cena não é limitada por pixel (0,6 contra 0,75 deu 49 contra 48
-   fps); baixar só borra. Fonte: perf-balanco §5.6; 4e9ca61.
-5. Medir o custo do que entrou sem medida: etapa 2 do PBR (mar com ruído 11 vezes por pixel, nota N1), neto do Tripo,
-   câmera baixa. Fonte: `docs/specs/2026-12-02-pbr-etapa2.md` (notas N1 a N5); perf-balanco §6.
-6. Sombras (9 ms juntas, a maior fatia). Fonte: perf-balanco §5.3.
-7. Juntar peças paradas por material (467 objetos a ~15 µs na cena principal). Fonte: perf-balanco §5.4.
-8. Épico leve, fases 2 a 5: névoa como limite de vista, mundo por área, juntar peças, enxugar memória. Por quê: abrir
-   leva 121 s no WebGPU e a memória chega a 1,9 GB (metas: 10 s e 600 MB). Fonte: `docs/specs/2026-11-30-leve-epico.md`.
+## 3. Onde estamos (10/12)
 
-### Visual e direção de arte
-Feito: pacote de luz (3a663a6); oclusão e hachura dos cantos desligadas (decisão do Joabe, 01 e 02/12); PBR padrão
-(0560f9e) e etapa 2 (8da62cd a 87a4ec2); céu preto corrigido (15481cf). Próximo marco: M3.
-1. Eval de uso da etapa 2 no Mac (os 6 itens e as notas N1 a N5: custo do mar, reflexo do céu escuro, partículas
-   azuladas à noite, rastro do TAA). Fonte: spec PBR etapa 2.
-2. Direção de arte dos objetos para o PBR: foram desenhados para o pintado ("trabalho pra jaja", Joabe em 02/12).
-   Fonte: memória maresia-jogo, 02/12.
-3. Atualizar a bíblia de estilo: `maresia-pesquisa/biblia/03-estilo.md` (30/11) diz "não é fotorrealismo" e o PBR virou
-   padrão depois. Ver decisão D3.
-4. Etapa 3 do PBR: chão de grama com textura, céu físico e nuvens com volume, reflexo de verdade no mar, sombra na
-   translucidez das folhas, telhados e árvores de longe. Fonte: spec PBR etapa 2, seção "Etapa 3".
-5. Mar com ondas calculadas na placa (ideia do Tidewater, KAN-69). Fonte: `docs/ideias-e-pendencias.md`.
-6. Retícula e hachura presas ao mundo (fases B a F da pesquisa): só valem no pintado; rever se ainda fazem sentido.
-   Fonte: `docs/ideias-e-pendencias.md`.
+- No ar no GitHub Pages (publica a `main`, 671a60c): PBR padrão e etapa 2 (grama, árvores, fachadas, areia, céu, mar),
+  o neto do Tripo jogável com a câmera na altura dele, o conserto do céu preto (15481cf), o pacote de desempenho E1 a E9
+  (f7764ae) e a montagem das casas com orçamento por quadro (69695ce, 16aef6c). Fonte: `git log`; memória maresia-jogo,
+  10/12.
+- Desempenho no Mac: ele vê 30 fps. O código não tem teto de fps; a suspeita é a economia de energia do Chrome ou da
+  bateria. Falta saber se a montagem tirou os trancos lá. Fonte: memória maresia-jogo, 09/12 e 10/12.
+- O que já existe e serve ao sertão: ciclo de dia e noite com sol e lua (`src/mundo/ceu.js`), serras de horizonte em
+  três camadas (`src/mundo/horizonte.js`), árvores por cópias com detalhe por distância (`src/mundo/lod-arvores.js`),
+  a camada de muito longe (`src/mundo/muito-longe.js`), a paleta "sertão" com sombra violeta e poeira quente no
+  horizonte (`src/config.js`, chaves `arcSertao`, `arcArPoeira`) e a cor da terra rachada (`src/paleta.js`).
+- O que não existe: terreno de sertão aberto, caatinga, chão que brilha, trechos de jornada, modo sonho, a família
+  andando junto.
+- Personagem escrito em código, só na bancada: rosto aprovado em 02/12 e forma destilada do Tripo (dc2a88b). No jogo
+  segue o neto do Tripo.
 
-### Personagens e animação
-Feito: neto do Tripo `u10` com esqueleto do Mixamo, padrão do jogo (07dff37, bac20fc); plano do corpo, fases 1 a 9
-(pegadas, motion matching, rosto 2D, olhar, gestos parado, molas na roupa, multidão leve), `docs/corpo-plano.md`;
-personagem em código e destilação na bancada (b1fbf4d, dc2a88b); skills `personagem-em-codigo` e `destilar-forma`.
-Próximo marco: M4.
-1. Corrigir `docs/figurino.md` §9: o neto é retirante da seca de 1932, não neto de jangadeiro (Joabe, 02/12). Roupa de
-   criança retirante pela §3: camisolão curto ou camisa e calção, roupa de saco de gêneros, cabeça descoberta, descalço.
-2. Conferir se a roupa do `u10` bate com a §3 e separar a roupa do corpo, com esqueleto próprio. Fonte: memória
-   maresia-jogo, 02/12.
-3. Avô, Luzia (3 anos), Zé, o fiscal, a freira: sem definição de modelo nem de caminho (Tripo ou código). Fonte:
-   `docs/conceito.md` (lista de personagens).
-4. Andar do neto por rotoscopia, no lugar do Mixamo. Por quê: decisão de 18/10, tudo que é vivo se move por rotoscopia.
-   Fonte: `docs/direcao-de-arte.md` §4; `docs/animacoes.md`.
-5. Multidão de 1932: faltam sentados, mulheres de vestido e atores com rosto. Fonte: `docs/corpo-plano.md` fase 8.
+## 4. Trilhas
 
-### Mundo e mapa de 1932
-Feito: cidade pela planta oficial de 1932 (10.643 fachadas, 4.813 prédios); Campo do Urubu com galpões, 20 tarefas de
-terra, cozinha, posto médico, capela e cerca; Praça do Ferreira em tamanho real; bondes, ferrovia, Estação Central.
-Fontes: `docs/plano-20-10-2026.md` Fase 2c; `docs/mapa-1932.md` v3 a v8; `src/mundo/estacao.js`.
-Próximo marco: o que o Ato 1 pede (M5).
-1. Vila operária, oficina da ferrovia e estação do Urubu: ficaram de fora. Fonte: plano 20/10, Fase 2c.
-2. Santa Casa como lugar jogável: hoje é só nome no mapa e nos bondes. Fonte: `docs/conceito.md` (atos 2 e 3).
-3. Pesquisa pendente: data do fechamento do Urubu, por onde as famílias embarcaram, turmas de trabalho, Santa Casa.
-   Fonte: `docs/conceito.md`, "Pesquisa pendente".
-4. Distância da névoa como limite de vista (fase 2 do épico leve). Ver decisão D6.
+### 4.1 Sertão e caminho (nova, PROPOSTA de como fazer; o lugar é DECIDIDO)
+O lugar onde se passa quase todo o jogo. Próximo marco: M5.
+1. Terreno aberto do sertão: chão de terra clara e rachada, pedra, leito de rio seco, relevo baixo até o horizonte.
+   Por quê: é o palco da jornada. Fonte: recomeço, item 6 e "Ideia de estrutura".
+2. Caatinga: poucas espécies secas (galho sem folha, cacto, xique-xique, juazeiro verde) em cópias, com detalhe por
+   distância, no mesmo molde de `src/mundo/lod-arvores.js`. Espécies e nomes a conferir em pesquisa antes do código.
+3. O chão que brilha e ferve: chão quase branco ao meio-dia, ar tremendo perto do chão (distorção de calor), luz dura.
+   Por quê: é a cena que o Joabe já vê. Fonte: recomeço, item 6. Começar como ajuste de luz e de pós-processo, medido
+   contra o M2.
+4. Horizonte longe: serras e planície até perder de vista, com a poeira quente da paleta sertão. Ver D6.
+5. Dia e noite na jornada: o ciclo já existe; falta a noite do sertão (lua, estrelas, fogueira da família).
+6. Trechos da jornada: o caminho dividido em trechos que carregam um de cada vez (sem mapa único gigante). Por quê:
+   cabe na meta de memória do épico leve. Fonte: `docs/specs/2026-11-30-leve-epico.md` (mundo por área).
+7. A família andando junto: pai, mãe, avô, irmã e talvez um gato seguindo o menino. Fonte: recomeço, "Decisões do
+   Joabe". Modelos: ver trilha 4.6.
 
-### Jogabilidade e história
-Feito: tecla E para sentar, pegar, arremessar e pedir água de coco; bolas e cocos com física; nadar e boiar
-(`docs/ideias-e-pendencias.md`, Feito; `docs/corpo-plano.md`). Roteiro em 3 atos e 6 mecânicas em texto
-(`docs/conceito.md`). Próximo marco: M5.
-1. Fechar as decisões em aberto do conceito (caderno central, final sem derrota, ficha errada diante do jogador, nomes).
-   Fonte: `docs/conceito.md`.
-2. Protótipo do caderno: enquadrar uma pessoa, ficar perto, a página se desenha. Por quê: é a mecânica central.
-3. Papéis legíveis no mundo (fichas, listas) e balão de fala com rabisco.
-4. O dia e a cerca: contagem, fila da água e da comida, calendário que muda o mundo.
-5. Eventos sem cena (os turistas, o silêncio, a notícia). Itens 2 a 5: mesma fonte, "Mecânicas".
+### 4.2 Fortaleza dos sonhos (nova, DECIDIDO que existe; forma é PROPOSTA)
+1. Modo sonho sobre a cidade que já existe (mapa de 1932, Praça do Ferreira, bondes, Estação): mudar luz, cor, névoa
+   e som para ficar claro que é sonho, sem refazer a cidade. Fonte: recomeço, "Decisões do Joabe" (licença poética).
+2. Entrar e sair do sonho: o menino dorme na noite do sertão e acorda no mesmo lugar. Depende da camada de narrativa
+   (4.5).
+3. O que o sonho tem de diferente da cidade real fica para o Joabe (sem definição).
 
-### Som
-Feito: mar e vento gerados na hora, sem arquivo; começa mudo e liga pela tecla N (`src/audio.js`). Próximo marco:
-sem definição.
-1. Som que sai do mundo (lugares, gente, cidade), mudando suave entre ambientes. Fonte: `docs/ideias-e-pendencias.md`.
-2. Rever o repertório: a ideia de 16/10 fala em MPB, samba e rock nacional, pensada antes de o jogo ir para 1932.
-   Atenção à licença. Mesma fonte.
+### 4.3 Fortaleza de longe à noite (nova, DECIDIDO que existe; forma é PROPOSTA)
+1. A cidade vista de longe: silhueta, luzes e sons, sem as casas de perto. Por quê: é barato, porque de longe basta a
+   camada de muito longe, telhados de longe e pontos de luz. Fonte: recomeço, "Fim (Joabe)"; `src/mundo/muito-longe.js`;
+   `src/mundo/telhados-longe.js`.
+2. A manhã do curral: a família encurralada e levada ao campo. Cena curta, na luz do começo do dia.
 
-### Infra, publicação e testes
-Feito: Pages publica a `main` (`.github/workflows/pages.yml`); CI roda testes de unidade e build e exige teste em todo
-commit `fix:` (`ci.yml`); medição na T4 com roteiros em `~/Projetos/maresia-teste-visual/aws/`.
-1. Push só pelo Mac: o lab não tem credencial do GitHub (pacote e `scp`). Fonte: memória maresia-jogo, 09/12.
-2. `docs/estado.md` parou em 31/10: atualizar ou aposentar. Fonte: o próprio arquivo.
-3. Rodar a régua das metas (`scripts/regua.mjs`) no Mac: desde 30/11 só saíram fotos. Fonte: perf-balanco §6.
-4. Suíte de regressão com placa de vídeo: roda no Mac, não no lab (o lab não monta o jogo). Fonte: plano 20/10, Fase 2c.
-5. As 4 esculturas dos marcos dão 404 no Pages (fora do git de propósito). Fonte: memória maresia-jogo, 09/12.
-6. Telemetria anônima existe (ba70cbe), mas ninguém lê os dados. Fonte: perf-balanco §6.
+### 4.4 O campo como cena final (DECIDIDO: o campo é só o final)
+1. O Campo do Urubu já existe no código (galpões, tarefas de terra, cozinha, posto médico, capela, cerca;
+   `src/mundo/urubu*.js`). Vira o lugar da última cena, não do jogo inteiro. Fonte: recomeço, "Ideia de estrutura".
+2. Conferir dados históricos com fonte antes de pôr em cena: os campos do interior ficavam junto de estação de trem
+   "para segurar a gente antes da capital" (Rios 2008); a data do fechamento do Urubu não tem fonte; o número
+   "mar/1933, 2.600 pessoas" de `docs/historia-urubu.md` também não. Fonte: pesquisa campos 1932 (`.workers/pesquisa-campos-1932/relatorio.md` do agente maresia-jogo), §1 e §3 "Fechamento e saída".
 
-## 4. Marcos (em ordem, sem datas)
+### 4.5 Camada de narrativa, independente da história (em andamento, PROPOSTA)
+As peças que qualquer história vai pedir, feitas antes de a história estar escrita: estado do jogo e save com versão,
+gatilhos, diretor de cena em arquivo, câmera de cena, personagens que obedecem ao diretor, balão de fala, papéis
+legíveis. Worktree `maresia-wt/narrativa` (ramo `w/narrativa`), sem commit em 10/12. Fonte: proposta do agente em 09/12
+(memória maresia-jogo); pesquisa de boas práticas, Parte C itens 7 a 11 (`.workers/pesquisa-boas-praticas/relatorio.md`
+do agente maresia-jogo).
+1. Estado único com storylets ("quando pode acontecer" e "o que muda"); diálogo em ink pelo inkjs. Item 8 da pesquisa.
+2. Save com campo `versao` e migrações desde o primeiro dia. Item 10.
+3. Diretor de cena em arquivo, com sinais nomeados e teste do fim da cena em tempo simulado. Item 11.
+4. Testador automático do fluxo (beco sem saída, cena inalcançável), no vitest, sem GPU. Item 9.
+5. Esqueleto da história em texto jogável quando o Joabe tiver o primeiro trecho. Item 7.
 
-- **M1. Sem trancos.** Andando 2 min pelo centro (Praça do Ferreira às 15h, PBR), 0 quadros acima de 100 ms no Mac e
-  na T4, fora o primeiro teleporte. Medido pelo gravador de engasgos.
-- **M2. 60 fps no Mac.** Na Praça do Ferreira às 15h, na tomada, 2 min andando: metade dos quadros a 60 fps e nenhum
-  acima de 50 ms. Na T4 com carga: p90 até 12 ms e p99 abaixo de 16,7 ms.
-- **M3. Visual PBR fechado.** Eval de uso da etapa 2 aprovado pelo Joabe no Mac, notas N1 a N5 resolvidas ou aceitas,
-  bíblia de estilo atualizada e sem perder fps contra o M2.
-- **M4. O neto certo.** Neto retirante com a roupa da §3 do figurino, roupa separada, andar por rotoscopia, aprovado
-  pelo Joabe em vídeo andando, sem roupa atravessando a pele.
-- **M5. Primeira demo (proposta).** O começo do Ato 1 jogável do trem até o registro no Urubu, com o caderno em versão
-  mínima, mantendo o M2.
+### 4.6 Personagens e animação
+Feito: neto do Tripo `u10` com esqueleto do Mixamo, padrão do jogo (07dff37, bac20fc); plano do corpo, fases 1 a 9,
+`docs/corpo-plano.md`; personagem em código e destilação na bancada (b1fbf4d, dc2a88b).
+1. **DECIDIDO:** o neto é retirante, não neto de jangadeiro (Joabe, 02/12; recomeço de 09/12). `docs/figurino.md` §9 já
+   tem a nota; roupa de criança retirante pela §3.
+2. A família: pai, mãe, avô, irmã e talvez um gato (DECIDIDO, recomeço). Modelos e caminho (Tripo ou código): ver D5.
+3. Conferir se a roupa do `u10` bate com a §3 e separar a roupa do corpo. Fonte: memória maresia-jogo, 02/12.
+4. Andar por rotoscopia, no lugar do Mixamo. Fonte: `docs/direcao-de-arte.md` §4; `docs/animacoes.md`. Ver também a
+   licença do Mixamo em `docs/ORIGEM-DOS-ASSETS.md`.
+5. Andar em grupo no caminho (cansaço, carregar a irmã, parar na sombra): sem definição; depende do que o jogador faz.
+
+### 4.7 Performance
+Feito: pacote de luz (3a663a6); WebGPU padrão (8821f50); E1 a E9 (f7764ae); montagem das casas com orçamento por
+quadro (69695ce). Próximo marco: M1 e M2.
+**Mudança de foco (PROPOSTA, segue do recomeço):** o jogo passa a ser paisagem aberta. O peso sai dos quarteirões e vai
+para vegetação em cópias, horizonte longe e sombras de longe. A cidade fica para o sonho e para a vista de longe.
+1. Medidor repetível `?medir` (em andamento, worktree `maresia-wt/medidor`, ramo `w/medidor`, sem commit em 10/12):
+   percurso fixo, p50/p90/p99, quadros acima de 33, 50 e 100 ms, condição de energia. Por quê: sem ele nenhuma medida
+   do Mac vale. Fonte: memória maresia-jogo, 10/12; pesquisa de boas práticas, item 4.
+2. Descobrir os 30 fps no Mac (na tomada, sem economia de energia, ms do contador). Fonte: memória maresia-jogo, 09/12.
+3. Paisagem aberta: orçamento por sistema para caatinga em cópias, sombras de longe (cascata e distância) e horizonte.
+   Fonte: pesquisa de boas práticas, item 5 (orçamento por sistema). Medir antes de construir o sertão inteiro.
+4. Sombras (9 ms juntas, a maior fatia hoje). Em campo aberto a sombra de longe pesa mais. Fonte: perf-balanco §5.3
+   (`.workers/perf-balanco.md` do agente maresia-jogo).
+5. Trechos da jornada carregando um por vez, com pré-compilação dos materiais antes de chegar. Fonte: épico leve, fase
+   3; pesquisa de boas práticas, item 6.
+6. Épico leve, fases 2 a 5 (névoa como limite de vista, mundo por área, juntar peças, enxugar memória). Fonte:
+   `docs/specs/2026-11-30-leve-epico.md`.
+7. Rebaixado: a cidade de perto (juntar peças paradas por material, 467 objetos; governador de resolução). Só pesa no
+   sonho. Fonte: perf-balanco §5.4 e §5.6.
+
+### 4.8 Visual e direção de arte
+Feito: pacote de luz (3a663a6); PBR padrão (0560f9e) e etapa 2 (8da62cd a 87a4ec2); céu preto corrigido (15481cf).
+1. Eval de uso da etapa 2 no Mac (itens e notas N1 a N5). Fonte: `docs/specs/2026-12-02-pbr-etapa2.md`.
+2. Luz do sertão no PBR: meio-dia branco e duro, poeira quente no horizonte, noite azul. Fonte: recomeço, item 6;
+   paleta sertão em `src/config.js`.
+3. Atualizar a bíblia de estilo (`maresia-pesquisa/biblia/03-estilo.md` diz "não é fotorrealismo"). Ver D3.
+4. Mar com ondas na placa (KAN-69): rebaixado, o mar quase não aparece na jornada. Fonte: `docs/ideias-e-pendencias.md`.
+
+### 4.9 Som
+Feito: mar e vento gerados na hora, sem arquivo (`src/audio.js`).
+1. Som do sertão (vento seco, cigarra, passos na terra) e da cidade de longe à noite. Fonte: recomeço, "Fim (Joabe)"
+   ("com barulhos").
+2. Música no tom de Asa Branca (PROPOSTA): licença de qualquer gravação ou composição a conferir antes. Fonte: recomeço,
+   item 5.
+
+### 4.10 Infra, publicação e testes
+Feito: Pages publica a `main`; CI roda unidade e build e exige teste em todo `fix:` (`ci.yml`); medição na T4.
+1. Push só pelo Mac: o lab não tem credencial do GitHub. Fonte: memória maresia-jogo, 09/12.
+2. Mapa da arquitetura (`docs/ARQUITETURA.md`) e caça a duplicação (`scripts/duplicacao.mjs`, fora do CI por ora).
+   Fonte: pesquisa de boas práticas, item 14.
+3. Registro de origem dos assets (`docs/ORIGEM-DOS-ASSETS.md`). Fonte: pesquisa de boas práticas, item 16.
+4. `docs/estado.md` parou em 31/10: candidato a sair pela regra "processo que se paga". Fonte: `docs/PADRAO.md`, §6.
+5. Fotos de referência (golden images) quando houver rota de GPU (Mac pelo executor ou T4). Fonte: item 2 da pesquisa.
+6. As 4 esculturas dos marcos dão 404 no Pages (fora do git de propósito). Fonte: memória maresia-jogo, 09/12.
+
+## 5. Marcos (em ordem, sem datas; PROPOSTA)
+
+- **M1. Medida que vale.** `?medir` rodando no Mac e na T4 com o relatório padrão (`docs/PADRAO.md` §6), condição de
+  energia anotada, e a causa dos 30 fps conhecida.
+- **M2. 60 fps no Mac numa paisagem de sertão.** Um trecho de sertão de teste (caatinga em cópias, horizonte longe,
+  sombras) a 60 fps na metade dos quadros e nenhum acima de 50 ms no Mac na tomada; na T4 com carga, p90 até 12 ms e
+  p99 abaixo de 16,7 ms. Antes era medido na Praça do Ferreira; a praça segue como segundo percurso, para o sonho.
+- **M3. A luz do sertão.** O chão que brilha e o meio-dia branco aprovados pelo Joabe no Mac, mais a noite do sertão,
+  sem perder o M2. Bíblia de estilo atualizada.
+- **M4. O neto e a família.** Neto retirante com a roupa da §3, mais a família andando junto (modelos em versão
+  mínima), aprovados pelo Joabe em vídeo, sem roupa atravessando a pele (conferido por teste geométrico, item 3 da
+  pesquisa).
+- **M5. Primeira demo.** Um trecho da jornada de dia, a noite com a família, um sonho com Fortaleza e o acordar, com a
+  camada de narrativa em versão mínima, mantendo o M2. O que o jogador faz no trecho depende do Joabe.
 - **M6. Abrir leve.** Abrir em menos de 10 s, memória de JavaScript abaixo de 600 MB, menos de 1 milhão de triângulos e
   300 chamadas por quadro (fases 2 a 5 do épico leve).
+- Depois da M5, sem ordem: a vista de Fortaleza à noite e a manhã do curral (o fim).
 
-## 5. Decisões em aberto (só o Joabe)
+## 6. Decisões em aberto (só o Joabe)
 
-- **D1. Conteúdo da primeira demo.** (a) Começo do Ato 1 com o caderno mínimo; (b) passeio livre por Fortaleza 1932,
-  sem história. Recomendo (a): é o que dá sentido ao mapa que já existe.
-- **D2. Cosy ou denúncia.** O conceito de 21/10 diz que o jogo deixou de ser cosy; a intenção de 30/11 junta encanto e
-  tragédia o tempo todo. (a) Seguir o conceito e a intenção; (b) voltar ao cosy. Recomendo (a).
-- **D3. PBR e a bíblia de estilo.** (a) PBR com direção de arte própria (paleta quente, poeira, cor onde o menino olha)
-  e bíblia reescrita; (b) voltar ao pintado. Recomendo (a): "infinitamente mais bonito" (Joabe, 02/12).
-- **D4. Idade do neto.** O conceito diz uns 12 anos; a bíblia de 30/11 pede 9 a 10. (a) 9 a 10; (b) 12.
-  Recomendo (a), a mais recente, e corrigir o conceito.
-- **D5. De onde vêm os personagens.** (a) Tripo no jogo, código como régua; (b) tudo escrito em código. Recomendo (a)
-  até o M2; o código segue na bancada para a multidão.
-- **D6. Até onde se vê.** Hoje a névoa vai de 403 a 2.593 m. Sem número decidido. (a) Fechar a vista perto, com a
-  silhueta de telhados e serras; (b) manter longe. Recomendo medir as duas na T4 antes de escolher.
+- **D1. Conteúdo da primeira demo.** Mudou: o Ato 1 de 21/10 (trem até o Urubu) saiu com o recomeço. Proposta: (a) um
+  trecho do sertão mais um sonho (M5); (b) só o trecho do sertão, sem sonho. Recomendo (a): mostra as duas metades do
+  jogo. Falta a ação do jogador (pendente no recomeço).
+- **D2. Cosy ou denúncia.** Perdeu o sentido: o recomeço fixou o tom ("beleza no meio da miséria", Asa Branca).
+  Fica registrada como resolvida.
+- **D3. PBR e a bíblia de estilo.** (a) PBR com direção de arte própria e bíblia reescrita; (b) voltar ao pintado.
+  Recomendo (a): "infinitamente mais bonito" (Joabe, 02/12). Segue em aberto.
+- **D4. Idade do neto.** O conceito de 21/10 dizia uns 12 anos; a bíblia de 30/11 pede 9 a 10. Segue em aberto.
+  Recomendo 9 a 10, a mais recente, e conferir com o "não entende direito o mundo" do recomeço.
+- **D5. De onde vêm os personagens.** (a) Tripo no jogo, código como régua; (b) tudo em código. Segue em aberto, agora
+  para seis personagens (a família e o gato). Recomendo (a) até o M2. Antes de gerar mais no Tripo, conferir o plano e
+  os termos (`docs/ORIGEM-DOS-ASSETS.md`).
+- **D6. Até onde se vê.** Ficou mais importante: o sertão pede horizonte longe. Hoje a névoa vai de 403 a 2.593 m.
+  Recomendo medir 3 distâncias no trecho de teste do M2 antes de escolher.
+- **D7. O que o jogador faz no caminho** (nova). Pendente no recomeço; o Joabe vai pensar. Trava o M5.
 
-## 6. Fora do escopo por agora
+## 7. Fora do escopo por agora
 
+- O roteiro de 21/10 (`docs/conceito.md`: três atos, caderno, ficha escrita errada no Urubu): substituído pelo recomeço
+  de 09/12. Fica como arquivo para comparar.
 - Gerar o mundo fora do jogo, em arquivo: o mundo segue gerado pelo código (Joabe, 30/11, `docs/decisoes.md`).
-- Roupa simulada no Jolt: desligada desde 20/10; a roupa segue o esqueleto (plano 20/10, D3).
-- Nitidez e FSR 1 como padrão: "pontuda" e a cena não é limitada por pixel (4e9ca61).
-- Preparar casas aos pedaços antes de chegar (E10): piorou os trancos, desfeito (memória maresia-busca, 02/12).
-- Casas em lote único (BatchedMesh): os picos voltaram (perf-balanco §3).
-- Sombra de perto a cada 2 quadros: dá tranco a 30 Hz (perf-balanco §3).
-- Sombra de contato e hachura dos cantos: desligadas, o Joabe não viu diferença (01 e 02/12).
-- Recife e Rio no mapa: só Fortaleza (16/10, `docs/conceito.md`).
-- A memória de 1881 e o ofício de jangadeiro: o conceito de 16/10 foi substituído em 21/10.
-- Vento em catástrofe, fauna e flora da Mata Atlântica: ideias de 16/10, adiadas (`docs/ideias-e-pendencias.md`).
-- Comprar personagens prontos: o Joabe pediu calma em 30/11 (memória maresia-busca).
-- Multiplayer, contas e dinheiro: fora (plano 20/10, §8).
+- Roupa simulada no Jolt: desligada desde 20/10 (plano 20/10, D3).
+- Nitidez e FSR 1 como padrão (4e9ca61); preparar casas aos pedaços antes de chegar (E10, memória maresia-busca, 02/12);
+  casas em lote único (perf-balanco §3); sombra de perto a cada 2 quadros (perf-balanco §3).
+- Vila operária, oficina da ferrovia e Santa Casa jogáveis: eram do Ato 1 a 3 antigos; sem lugar na jornada por ora.
+- Recife e Rio no mapa; a memória de 1881 e o ofício de jangadeiro (substituídos em 21/10 e de novo em 09/12).
+- NPC conversando por LLM, vozes por IA e "estúdio" de muitos agentes. Fonte: pesquisa de boas práticas, "Não vale para
+  nós".
+- Comprar personagens prontos (o Joabe pediu calma em 30/11); multiplayer, contas e dinheiro (plano 20/10, §8).

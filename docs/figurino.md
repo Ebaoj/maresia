@@ -314,6 +314,13 @@ antes de 1883, manga presunto (anos 1890), nome "chapéu-panamá".
 
 ## 9. Revisão do neto e do avô (folhas de 16/10/2026)
 
+> **Nota de 10/12/2026: esta seção está superada no ponto principal.** O protagonista não é mais neto de jangadeiro.
+> Desde 02/12 o neto é retirante da seca de 1932 (Joabe), e no recomeço da história de 09/12 ele atravessa o sertão
+> com a família (pai, mãe, avô, irmã e talvez um gato) até Fortaleza. Ver as notas do recomeço
+> (`~/Projetos/agentes/maresia-jogo/historia/2026-12-09-recomeco.md`, fora do repositório) e `docs/ROADMAP.md` §1.
+> Para a roupa dele vale a §3 (retirante: criança). A tabela e a atualização abaixo ficam como registro do figurino
+> de jangadeiro de 16/10; o avô jangadeiro também saiu.
+
 | Item da folha | Veredito | Fonte | Sugestão |
 |---|---|---|---|
 | Algodãozinho tinto, castanho-avermelhado | **certo** | D (IBGE 1941, Barroso 1915, Jacaré 1941, Cela 1945) | manter; o tinto pode puxar mais para "cor de couro" |
