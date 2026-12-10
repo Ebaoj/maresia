@@ -46,10 +46,15 @@ export class CameraCinema {
     this._temSeguir = false
   }
 
-  // a câmera de verdade está aqui (mistura incluída): de que lado ela vê a cena
+  // sem cena e de volta ao jogador: nada a calcular (a CameraTerceiraPessoa nem chama atualizar e aplicar)
+  get ocioso() { return !this.ativa && this.peso <= 0 && this._pesoDur === 0 }
+
+  // a câmera de verdade está aqui (mistura incluída): de que lado ela vê a cena. Com peso 0 é a pose de seguir, que
+  // está na própria câmera (this.camera, posta pela CameraTerceiraPessoa e por narrativa/jogo.js)
   ondeEsta() {
-    if (this.peso <= 0 && this._temSeguir) return this._seguirPos
     if (this.peso > 0) return this.pos
+    if (this.camera) return this.camera.position
+    if (this._temSeguir) return this._seguirPos
     return null
   }
 
@@ -135,8 +140,18 @@ export class CameraCinema {
     this.irPara(fixo, ponto, duracao)
   }
 
+  // de volta ao jogador: esquece os pontos da cena (as funções que leem atores que já saíram)
+  soltar() {
+    this.peso = 0
+    this._pesoDur = 0
+    this._pesoPara = 0
+    this.ativa = false
+    this._paraPos = null
+    this._paraOlhar = null
+  }
+
   voltar(duracao = 0.8) {
-    if (duracao <= 0) { this.peso = 0; this._pesoDur = 0; this._pesoPara = 0; this.ativa = false; return }
+    if (duracao <= 0) { this.soltar(); return }
     this._pesoDe = this.peso
     this._pesoPara = 0
     this._pesoT = 0
@@ -150,7 +165,7 @@ export class CameraCinema {
       this.peso = this._pesoDe + (this._pesoPara - this._pesoDe) * s
       if (this._pesoT >= this._pesoDur) { this.peso = this._pesoPara; this._pesoDur = 0 }
     }
-    if (this._pesoPara === 0 && this.peso <= 0) { this.peso = 0; this.ativa = false }
+    if (this._pesoPara === 0 && this.peso <= 0) this.soltar()
     if (!this._paraPos) return
     if (this._dur > 0 && this._t < 1) {
       this._t = Math.min(1, this._t + dt / this._dur)

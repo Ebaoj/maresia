@@ -411,9 +411,10 @@ async function iniciar() {
     if (!cfg.tempo.pausado) cfg.tempo.hora = (cfg.tempo.hora + (dt * cfg.tempo.velocidade) / 60) % 24
 
     narrativa?.atualizar(dt) // a cena (se houver) antes do jogador e da câmera
-    // com o controle tomado pela cena o jogador recebe teclas vazias e fica parado
-    jogador.update(dt, narrativa ? narrativa.teclasDoJogador(teclas) : teclas, cam.yaw)
-    cam.update(dt, jogador.pos, jogador.velHoriz, teclas)
+    // com o controle tomado pela cena o jogador e a câmera de seguir recebem teclas vazias (Z e C não giram)
+    const teclasAgora = narrativa ? narrativa.teclasDoJogador(teclas) : teclas
+    jogador.update(dt, teclasAgora, cam.yaw)
+    cam.update(dt, jogador.pos, jogador.velHoriz, teclasAgora)
 
     // a área de sombra fica à frente da câmera, onde se olha (o alinhamento fino é em ceu.js)
     camera.getWorldDirection(frenteCam)

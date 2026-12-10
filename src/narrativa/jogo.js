@@ -26,6 +26,7 @@ export function criarNarrativaDoJogo({ cena, camera, cam, jogador, cfg, clipes =
   if (!lido.ok) console.warn('História: o save não foi lido:', lido.motivo)
 
   const cinema = new CameraCinema()
+  cinema.camera = camera // de que lado enquadrar quando a cena começa (a pose de seguir)
   cam.cinema = cinema
   const visual = criarElencoVisual(cena, { clipes })
   const posJogador = { x: 0, y: 0, z: 0, yaw: 0 }

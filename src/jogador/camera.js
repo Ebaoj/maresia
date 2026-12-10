@@ -155,9 +155,9 @@ export class CameraTerceiraPessoa {
       this.camera.fov = fov
       this.camera.updateProjectionMatrix()
     }
-    // câmera de cinema (src/narrativa/camera-cinema.js): só existe com cena; mistura por cima da pose de seguir e,
-    // com peso 0, não mexe em nada
-    if (this.cinema) {
+    // câmera de cinema (src/narrativa/camera-cinema.js): só existe com cena; mistura por cima da pose de seguir.
+    // Ocioso (sem cena, ou depois de voltar ao jogador), não roda nada
+    if (this.cinema && !this.cinema.ocioso) {
       this.cinema.atualizar(dt)
       this.cinema.aplicar(this.camera)
     }

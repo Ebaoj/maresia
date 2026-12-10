@@ -23,13 +23,14 @@ export class ControleNarrativa {
 const AVANCAR = new Set(['KeyE', 'Space', 'Enter', 'NumpadEnter'])
 const DO_JOGO = new Set(['KeyH', 'KeyN', 'KeyM']) // painel, som e mapa continuam com o jogo
 
-// durante a cena: E, Espaço e Enter avançam; 1 a 9 escolhem; Esc pula (D2 da spec). Devolve true se consumiu.
+// durante a cena: E, Espaço e Enter avançam; 1 a 9 escolhem (sem opção na tela, nada); Esc pula (D2 da spec).
+// Devolve true se consumiu: toda tecla menos H, N e M.
 export function teclaDaCena(code, diretor) {
   if (!diretor?.emAndamento) return false
   if (AVANCAR.has(code)) { diretor.avancar(); return true }
   const m = /^(?:Digit|Numpad)([1-9])$/.exec(code)
   if (m) { diretor.escolher(Number(m[1]) - 1); return true }
   if (code === 'Escape') { diretor.pular(); return true }
-  if (DO_JOGO.has(code)) return false
-  return code === 'KeyT' // a hora não anda na mão no meio da cena; o resto (WASD) já chega vazio ao jogador
+  // painel, som e mapa seguem com o jogo; todo o resto (Z e C, WASD, Shift, T...) é da cena e não faz nada
+  return !DO_JOGO.has(code)
 }
