@@ -321,7 +321,7 @@ export class Diretor {
           }
         }
         r.avancar = () => { if (r.esperando === 'avancar') proxima() }
-        r.escolher = (i) => { if (r.esperando === 'escolha') { roteiro.escolher(i); proxima() } }
+        r.escolher = (i) => { if (r.esperando === 'escolha' && roteiro.escolher(i) !== false) proxima() }
         r.efeitoFinal = () => {
           for (let n = 0; n < 500; n++) {
             const x = roteiro.proxima()

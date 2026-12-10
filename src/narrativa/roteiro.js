@@ -50,13 +50,15 @@ export class RoteiroJson {
     return { tipo: 'fim' }
   }
 
+  // índice fora da lista (tecla 9 com 2 opções) é recusado: devolve false e continua esperando a escolha
   escolher(i) {
     const no = this.c.nos?.[this.no]
     const lista = no?.escolhas || []
-    if (!lista.length) return
-    const e = lista[Math.max(0, Math.min(lista.length - 1, i | 0))]
+    if (!Number.isInteger(i) || i < 0 || i >= lista.length) return false
+    const e = lista[i]
     this.marcar(e.marcar)
     this.ir(e.vai)
+    return true
   }
 }
 
@@ -111,9 +113,10 @@ export class AdaptadorInk {
 
   escolher(i) {
     const n = (this.story.currentChoices || []).length
-    if (!n) return
-    this.story.ChooseChoiceIndex(Math.max(0, Math.min(n - 1, i | 0)))
+    if (!Number.isInteger(i) || i < 0 || i >= n) return false
+    this.story.ChooseChoiceIndex(i)
     this.trazerVariaveis()
+    return true
   }
 }
 
