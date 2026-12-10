@@ -42,10 +42,11 @@ quantos metros o jogador andou. **Aceite:** teste com tempos conhecidos dá os n
 governador, tamanho da janela e `devicePixelRatio`, user agent, bateria (se `navigator.getBattery` existir), e o
 commit e a data do build. **Aceite:** o resultado tem os campos `condicao` e `versao`.
 
-**R5.** QUANDO o intervalo mediano fica em ~33 ms (30 a 37) e o custo mediano abaixo de 60% dele, O SISTEMA DEVE
-avisar "o navegador está segurando a taxa em ~30 fps", com a dica de ligar na tomada e desligar a economia de energia
-em chrome://settings/performance. **Aceite:** intervalos de 33,3 ms com custo 8 ms dão o aviso; 16,7 ms não; 33,3
-com custo 30 não.
+**R5.** QUANDO o intervalo mediano fica em ~33 ms (30 a 37) e o custo mediano abaixo de 14 ms e de 45% do intervalo
+(revisão S1: custo de 17 a 20 ms também dá 33 ms pelo vsync, e aí é a máquina), O SISTEMA DEVE avisar "o navegador
+está segurando a taxa em ~30 fps", com a dica de ligar na tomada e desligar a economia de energia em
+chrome://settings/performance. Sem cronômetro da placa (WebGL sem a extensão), o aviso sai como "provável".
+**Aceite:** 33,3 ms com custo 8 dá o aviso ("forte"; "provável" sem cronômetro); 33,3 com 14, 18 ou 30 não; 16,7 não.
 
 **R6.** O SISTEMA DEVE ter o botão "Copiar resultado" (texto curto legível + JSON) e pôr o resultado em
 `window.__medicao`.
@@ -132,5 +133,38 @@ rodado de novo: `npx vitest run testes/unidade/medidor-repetivel.test.js testes/
  Test Files  2 passed (2)
       Tests  17 passed (17)
 ```
+
+## Achados da revisão (10/12, contexto limpo, `.workers/medidor/revisao.md`)
+Os 5 viraram teste em `testes/unidade/medidor-revisao.test.js` (8 testes; o S5 olha a fonte, não um build em /tmp).
+- **S1** teto de 30 com falso positivo (33,3 ms e custo 18 ms disparava): corte em 14 ms e 45% do intervalo; sem
+  cronômetro da placa sai "provável" (`condicao.cronometroPlaca` vem de `custo.temCronometroGpu`). R5 atualizado.
+- **S2** sem prazo: espera o `maresia.pronto` por até 60 s (depois começa e marca `prontoAtrasou`); passou de 6 vezes
+  o tempo pedido em tempo real, termina e marca `parcial`. O selo "esperando o jogo carregar" aparece desde o começo.
+- **S3** a hora do jogo (e o pitch da câmera) voltam no fim.
+- **S4** aba escondida: o quadro em que houve `visibilitychange` para escondida, ou qualquer intervalo acima de 5 s,
+  sai das contas e vai para `abaEscondida: { quadros, piorMs }`, com linha no texto.
+- **S5** `lerOpcoesMedir` mudou para `src/debug/opcoes-medir.js` (sem imports); `medicao-conta.js` reexporta.
+Notas da revisão que ficam como nota (não provadas): pistas do rastreador podem vir do quadro vizinho (ver no Mac
+se as pistas dos 5 piores batem com teleporte/arquivo); mexer no painel durante a medição salva `pausado` e
+`mostrarFps` ligados; tela de 120 Hz anda o percurso em dobro (o MacBook Air é 60 Hz).
+
+Vermelho (commit `b5ffb52`), `npx vitest run testes/unidade/medidor-revisao.test.js`:
+```
+      Tests  8 failed (8)
+(8 AssertionError, nenhum TypeError/ReferenceError)
+```
+Verde (commit `d06b787`), os dois arquivos do medidor: `Tests  23 passed (23)`.
+Suíte inteira: 
+```
+ Test Files  118 passed | 1 skipped (119)
+      Tests  689 passed | 4 skipped (693)
+```
+Build `--base=/maresia/ --outDir /tmp/claude-1001/medidor-dist` (saída 0, 34 s):
+```
+assets/medir-ao-vivo-Dz4MtCaN.js            12.31 kB │ gzip:     5.53 kB
+assets/index-CNTPgD6U.js                 9,344.77 kB │ gzip: 2,974.38 kB
+```
+No pedaço principal (`index-CNTPgD6U.js`): "segurando a taxa" 0, "Copiar resultado" 0, o nome do pedaço do medidor
+1 (o `import()`); `index.html` não cita o medidor e carrega `/maresia/assets/index-CNTPgD6U.js`; `commit:"d06b787"`.
 
 Eval de uso: não roda no lab (sem placa). Fica para o Joabe no Mac, depois de publicado, pelo roteiro acima.
