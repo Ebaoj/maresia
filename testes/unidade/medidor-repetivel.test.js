@@ -28,7 +28,7 @@ describe('[R3] percentis e contagens', () => {
   })
 
   it('conta os intervalos acima de 33, 50 e 100 ms (estritamente acima)', () => {
-    expect(contarAcima([16, 33, 34, 50, 51, 100, 101, 250])).toEqual({ 33: 5, 50: 3, 100: 2 })
+    expect(contarAcima([16, 33, 34, 50, 51, 100, 101, 250])).toEqual({ 33: 6, 50: 4, 100: 2 })
   })
 
   it('os 5 piores, do pior para o melhor, com instante, trecho e posição', () => {
