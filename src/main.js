@@ -81,6 +81,8 @@ import { instalarSombraLeve, procurarSombraLeve } from './render/simplificar.js'
 import { tetoPixel } from './qualidade.js'
 import { atualizarCorte } from './render/corte-tela.js'
 import { criarHud } from './ui/hud.js'
+// camada de narrativa: só o teste de "precisa?" é importado direto; a máquina vem por import dinâmico (R13)
+import { precisaNarrativa } from './narrativa/url.js'
 import { criarPainel } from './ui/painel.js'
 import { criarSom } from './audio.js'
 import { marcar as marcarEvento } from './debug/marcas.js'
@@ -210,12 +212,14 @@ async function iniciar() {
   }
   const jogador = new Jogador(cena, cfg, inicio, yawInicio)
   let atores = null
+  let clipesCorpo = null // os movimentos do corpo novo, para os bonecos das cenas (narrativa/elenco-visual.js)
   const carregamentos = [] // modelos em segundo plano (a foto justa espera todos)
   // corpo novo (esqueleto padrão + mocap do Mixamo): carrega em segundo plano e substitui o boneco antigo
   if (cfg.personagem.corpoNovo) {
     carregamentos.push(carregarCorpo({ modelo: cfg.personagem.modeloJogador, chapeu: cfg.personagem.chapeu, rostoDesenhado: cfg.personagem.rostoNeto, estiloRosto: cfg.personagem.estiloRostoNeto, ombros: cfg.personagem.ombros, folgaCamisa: cfg.personagem.folgaCamisa, roupaJolt: cfg.personagem.roupaJolt, fisicaRoupa: cfg.personagem }).then((c) => {
       if (!c) return
       jogador.trocarCorpo(c)
+      clipesCorpo = c.clipes
       // a gente mais próxima vira ator animado, com os mesmos movimentos (mundo/atores.js)
       atores = criarAtores(cena, pessoas, c.clipes, { passadaAndar: c.passadas.andar || 1.4, vat: webgpu && cfg.desempenho.atoresVat, quantos: cfg.personagem.quantosAtores })
     }).catch((e) => console.error('Corpo novo:', e)))
@@ -311,6 +315,13 @@ async function iniciar() {
   const mapa = criarMapa({ casasPalha })
   const som = criarSom(cfg)
   const painel = criarPainel(cfg)
+  // camada de narrativa (src/narrativa/, docs/specs/2026-12-10-camada-narrativa.md): só carrega com ?cena=<nome> ou
+  // com cena de gatilho no catálogo; sem isso, o jogo é o de sempre
+  let narrativa = null
+  if (precisaNarrativa()) {
+    const { criarNarrativaDoJogo } = await import('./narrativa/jogo.js')
+    narrativa = criarNarrativaDoJogo({ cena, camera, cam, jogador, cfg, clipes: () => clipesCorpo, chao: alturaChao })
+  }
 
   // R1: resolução dinâmica guiada pelo tempo de quadro (cfg.desempenho.resolucaoDinamica, desligada por padrão).
   // O teto é a resolução do painel; a escala viva fica em dinamica.escala
@@ -361,6 +372,8 @@ async function iniciar() {
 
   addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement) return
+    // na cena, E/Espaço/Enter avançam a fala, 1 a 9 escolhem e Esc pula (narrativa/controle.js)
+    if (narrativa?.tecla(e.code, e.repeat)) { e.preventDefault(); return }
     if (MAPA_TECLAS[e.code]) teclas[MAPA_TECLAS[e.code]] = true
     if (e.code === 'Space') { e.preventDefault(); jogador.pular() }
     if (e.code === 'KeyE' && !e.repeat) interacoes.acao()
@@ -398,8 +411,11 @@ async function iniciar() {
     globais.uTempo.value = t
     if (!cfg.tempo.pausado) cfg.tempo.hora = (cfg.tempo.hora + (dt * cfg.tempo.velocidade) / 60) % 24
 
-    jogador.update(dt, teclas, cam.yaw)
-    cam.update(dt, jogador.pos, jogador.velHoriz, teclas)
+    narrativa?.atualizar(dt) // a cena (se houver) antes do jogador e da câmera
+    // com o controle tomado pela cena o jogador e a câmera de seguir recebem teclas vazias (Z e C não giram)
+    const teclasAgora = narrativa ? narrativa.teclasDoJogador(teclas) : teclas
+    jogador.update(dt, teclasAgora, cam.yaw)
+    cam.update(dt, jogador.pos, jogador.velHoriz, teclasAgora)
 
     // a área de sombra fica à frente da câmera, onde se olha (o alinhamento fino é em ceu.js)
     camera.getWorldDirection(frenteCam)
@@ -604,8 +620,11 @@ async function iniciar() {
   window.maresia = { ferrovia: () => ferrovia, cfg, jogador, cena, renderer, cam, estatistica, pos, cacheSombra, sombraPerto, irPara, teclas, passo, controle, canvas, governador, telemetria: tele, pixelRatio: () => renderer.getPixelRatio(), toque, areia, fisica, interacoes, grama, lugares, particulas, fogareiros: FOGAREIROS, tamanhoFixo, resolucaoDinamica: dinamica, webgpu, atores: () => atores, pronto: Promise.allSettled(carregamentos), predios, quadras, recusa: RECUSA, frente, vida1932, pessoas, ocupacao1932: ocup1932, urubu, marcos1932,
     // para os testes: o módulo three/webgpu e a troca de materiais que o jogo usa (a mesma instância do módulo)
     pbr: pbrLigado(), // a chave ?pbr=1 ligada nesta abertura
-    gpu: webgpu ? { W: moduloWebgpu(), preparar: prepararCenaWebgpu } : null }
+    gpu: webgpu ? { W: moduloWebgpu(), preparar: prepararCenaWebgpu } : null,
+    narrativa } // null sem ?cena (src/narrativa/jogo.js)
   if (opcoesMedir) import('./debug/medir-ao-vivo.js').then((g) => { medicao = g.criarMedicaoAoVivo(window.maresia, opcoesMedir, { condicaoExtra: () => ({ resolucaoEfetiva: +resolucao.toFixed(3), ampliando: ampliando || null, cronometroPlaca: custo.temCronometroGpu }) }) })
+  // ?cena=<nome>: a cena toca depois que os modelos carregam (os bonecos já andam com os movimentos do corpo)
+  if (narrativa) Promise.allSettled(carregamentos).then(() => narrativa.tocarDaUrl())
   if (import.meta.env.DEV) import('./debug/gravador.js').then((g) => g.instalar(window.maresia))
   if (import.meta.env.DEV) import('./debug/medidor.js').then((g) => g.instalar(window.maresia))
   if (import.meta.env.DEV) import('./debug/foto-justa.js').then((g) => g.instalar(window.maresia))

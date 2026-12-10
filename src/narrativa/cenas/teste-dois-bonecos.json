@@ -1,0 +1,24 @@
+{
+  "nome": "teste-dois-bonecos",
+  "titulo": "Cena de teste da camada de narrativa (não é história)",
+  "prioridade": 0,
+  "limite": 90,
+  "elenco": {
+    "a": { "nome": "Boneco A", "em": { "relativo": [-1.6, -4.5] }, "olhar": "b", "sai": true, "cores": { "camisa": "#b8553b", "calca": "#6b5a4a", "chapeu": "#d9bf86" } },
+    "b": { "nome": "Boneco B", "em": { "relativo": [1.6, -4.5] }, "olhar": "a", "sai": true, "cores": { "camisa": "#6f7f8f", "calca": "#d9cbb0", "chapeu": "#3b3330" } }
+  },
+  "passos": [
+    { "tipo": "sinal", "nome": "teste.comecou" },
+    { "tipo": "hora", "parar": true },
+    { "tipo": "camera", "acao": "enquadrar", "alvos": ["a", "b"], "duracao": 1.2 },
+    { "tipo": "ator", "ator": "a", "acao": "ir", "para": { "relativo": [0.2, -4.5] }, "velocidade": 1.2 },
+    { "tipo": "ator", "ator": "a", "acao": "olhar", "alvo": "b" },
+    { "tipo": "fala", "quem": "a", "texto": "Fala de teste número um. Aperte E para seguir." },
+    { "tipo": "camera", "acao": "olhar", "alvo": "b", "duracao": 0.6, "paralelo": true },
+    { "tipo": "fala", "quem": "b", "texto": "Fala de teste número dois. Esc pula a cena." },
+    { "tipo": "papel", "titulo": "Ficha de teste", "linhas": ["Nome: Boneco A", "Idade: 30", "Destino: ponto de teste", "E fecha este papel."] },
+    { "tipo": "marcar", "marca": "teste.viu", "valor": true },
+    { "tipo": "sinal", "nome": "teste.terminou" },
+    { "tipo": "camera", "acao": "voltar", "duracao": 0.8 }
+  ]
+}

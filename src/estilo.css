@@ -185,3 +185,126 @@ html, body {
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
   border-radius: 2px;
 }
+
+/* falas das cenas (src/ui/fala.js, docs/specs/2026-12-10-camada-narrativa.md): balão de quadrinho com o nome de quem
+   fala, sobre a cabeça; fora da tela, vira caixa de legenda embaixo */
+.balao-fala {
+  position: absolute;
+  display: none;
+  transform: translate(-50%, calc(-100% - 14px)) rotate(-1deg);
+  background: var(--papel);
+  color: var(--tinta);
+  border: 3px solid var(--tinta);
+  border-radius: 18px;
+  box-shadow: 4px 4px 0 var(--tinta);
+  padding: 10px 16px 8px;
+  max-width: min(440px, calc(100vw - 40px));
+  font-size: 19px;
+  line-height: 1.25;
+}
+.balao-fala.mostrar { display: block; }
+.balao-fala::after { /* o rabicho do balão, para baixo, até quem fala */
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -16px;
+  border: 9px solid transparent;
+  border-top: 14px solid var(--tinta);
+  transform: translateX(-50%);
+}
+.balao-fala.embaixo {
+  left: 50% !important;
+  top: auto !important;
+  bottom: 90px;
+  transform: translateX(-50%) rotate(-0.5deg);
+  background: var(--amarelo);
+  border-radius: 0;
+  box-shadow: 5px 5px 0 var(--tinta);
+}
+.balao-fala.embaixo::after { display: none; }
+.balao-fala-nome {
+  display: block;
+  font-family: 'Bangers', cursive;
+  font-size: 22px;
+  letter-spacing: 1.5px;
+  margin-bottom: 2px;
+}
+.balao-fala-texto { margin: 0; }
+.balao-fala-seguir {
+  display: block;
+  text-align: right;
+  font-family: 'Bangers', cursive;
+  font-size: 15px;
+  opacity: .7;
+  animation: seguir-pisca 1.2s steps(2) infinite;
+}
+@keyframes seguir-pisca { 50% { opacity: .25; } }
+
+.escolhas-fala {
+  position: absolute;
+  display: none;
+  left: 50%;
+  bottom: 200px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  flex-direction: column;
+  gap: 8px;
+}
+.escolhas-fala.mostrar { display: flex; }
+.escolhas-fala li {
+  background: var(--papel);
+  color: var(--tinta);
+  border: 2.5px solid var(--tinta);
+  box-shadow: 3px 3px 0 var(--tinta);
+  padding: 5px 14px 5px 6px;
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.escolhas-fala kbd {
+  font-family: 'Bangers', cursive;
+  background: var(--amarelo);
+  border: 2px solid var(--tinta);
+  border-radius: 50%;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+}
+
+/* papel em tela cheia (ficha, lista): legível, tinta sobre papel, fonte grande */
+.papel-tela {
+  position: fixed;
+  inset: 0;
+  display: none;
+  place-items: center;
+  background: rgba(26, 16, 51, 0.55);
+  z-index: 8;
+}
+.papel-tela.mostrar { display: grid; }
+.papel-folha {
+  background: var(--papel);
+  color: var(--tinta);
+  border: 3px solid var(--tinta);
+  box-shadow: 8px 8px 0 var(--tinta);
+  padding: 28px 40px 18px;
+  width: min(620px, calc(100vw - 40px));
+  max-height: calc(100vh - 60px);
+  overflow: auto;
+  transform: rotate(-0.6deg);
+  font-size: 22px;
+  line-height: 1.45;
+}
+.papel-titulo {
+  font-family: 'Bangers', cursive;
+  font-weight: normal;
+  font-size: 36px;
+  letter-spacing: 2px;
+  margin: 0 0 12px;
+  border-bottom: 3px solid var(--tinta);
+}
+.papel-linhas { margin: 0; padding-left: 22px; }
+.papel-fechar { text-align: right; font-family: 'Bangers', cursive; font-size: 16px; opacity: .7; margin: 14px 0 0; }
