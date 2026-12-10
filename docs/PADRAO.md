@@ -91,3 +91,28 @@ Escalar **imediatamente**:
 Não escalar: escolha técnica dentro do brief, refactor dentro do escopo, retry de flake (1x, registrado no report).
 Formato: 5 linhas, como o "Resumo para decisão" do TEMPLATE-completo: o que, risco de fazer/não fazer, padrão proposto.
 Conflito entre repos (ex. `casa`↔`fluxo`) → Bressani, que leva ao Joabe se precisar.
+
+## 6. O que somamos em 10/12/2026
+Da pesquisa de boas práticas de 09/12 (`.workers/pesquisa-boas-praticas/relatorio.md` do agente maresia-jogo, Parte C;
+o número entre parênteses é o item de lá). Vale já, para toda spec e toda medição deste repositório.
+1. **Relatório de quadro padronizado em toda medição (C4).** Toda medida de desempenho publica: p50, p90, p99 e máximo
+   do tempo de quadro; quantos quadros passaram de 33, 50 e 100 ms; a máquina; se estava na tomada; se a Economia de
+   Energia do Chrome estava ligada. Medida sem a condição de energia não entra em spec nem em decisão. Fonte: Android
+   Developers (métricas de quadro); Chrome (Energy Saver, Long Animation Frames). O `?medir` é o caminho padrão quando
+   estiver pronto (`docs/ROADMAP.md` §4.7).
+2. **IA como juiz só par a par, nunca como único portão (C3).** Pergunta-se "A ou B está mais perto da referência?",
+   nunca "dê nota de 0 a 10". Defeito que dá para medir (roupa atravessando a pele, quadro lento) vira teste numérico.
+   A palavra final do visual é do Joabe. Fonte: MLLM-as-a-Judge (ICML 2024); GlitchBench (CVPR 2024).
+3. **Revisor de contexto limpo com "ignore estilo" (C13).** O pedido ao revisor diz: "ignore estilo e gosto; olhe só
+   correção contra a spec". Achado de gosto não vira refatoração. Fonte: Claude Code best practices (Anthropic,
+   consultado em 09/12/2026).
+4. **Regra sem exceção vira verificação automática, não frase (C12).** Se uma regra não tem exceção (ex.: `fix:` só com
+   teste, que já está no CI), ela vai para hook, CI ou teste. Escrita só em documento, ela é esquecida. Fonte: Claude
+   Code best practices (mesma).
+5. **Processo que se paga (C15).** Uma vez por mês: cada documento ou etapa mudou alguma decisão no mês? Se não, sai
+   (vai para arquivo ou é apagado com ok do Joabe). Primeiro candidato: `docs/estado.md`, parado desde 31/10. Fonte:
+   Production Alchemist (16/11/2026).
+6. **Fotos de referência (golden images), prática futura (C2).** Quando houver rota de GPU (Mac pelo executor ou T4):
+   câmera, hora e semente fixas, captura comparada à referência aprovada pelo Joabe, limite escrito na spec, referência
+   gerada na mesma máquina. Não vale antes disso: o lab não monta o jogo. Fonte: Playwright docs; relatos Courier Quest
+   e Void Explorer (nativefirst, 2026).
