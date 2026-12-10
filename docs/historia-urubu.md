@@ -6,7 +6,8 @@ são sementes, com o que já está documentado e o que ainda é invenção nossa
 ## O que está documentado (e dá para usar)
 
 - **O campo existiu**: "campo de concentração de retirantes", seca de 1932, no atual
-  Pirambu. A favela do Pirambu nasce de quem ficou lá depois de mar/1933.
+  Pirambu. A favela do Pirambu nasce de quem ficou lá depois de mar/1933. (data sem fonte
+  confirmada: ver a nota abaixo.)
 - **Onde**: na vizinhança da Rede de Viação Cearense, "no sentido do mar" — hoje Av.
   Francisco Sá (antiga Estrada do Urubu), bairro Álvaro Weyne, e as antigas oficinas da RVC
   (hoje Transnordestina / ex-Oficinas Demosthenes Rockert).
@@ -15,6 +16,12 @@ são sementes, com o que já está documentado e o que ainda é invenção nossa
   ficava sem comer até tarde); posto de saúde, capela, barbearia; cerca de 20 "tarefas de
   terra" cercadas com arame, com porteira e vigilância. Chegou a 6 mil pessoas; em
   mar/1933, quando foi desativado, ainda havia cerca de 2.600 dentro.
+  **[SEM FONTE CONFIRMADA, 10/12/2026]** A data "mar/1933" e o número "2.600 pessoas" não
+  tiveram a fonte confirmada na pesquisa dos campos de 1932 (09/12, `.workers/pesquisa-campos-1932/relatorio.md`
+  do agente maresia-jogo, §3 "Fechamento e saída"): o O Povo (2022) não achou registro da desativação, as fontes
+  acadêmicas falam só em "1933" ou "abril de 1933", em 25/02/1933 o campo ainda estava de pé e entre setembro e
+  novembro de 1933 ainda funcionava um "isolamento do Urubu". Os 6 mil vêm do relatório médico de José Bonifácio
+  da Costa (ago/1933), citado pelo Diário do Nordeste. Não usar a data nem o número em cena sem fonte.
 - **O lugar perto**: lixão, oficinas da ferrovia, fábricas de couro — "o mau cheiro era uma
   marca". Lagoas em volta, onde surgiram alojamentos precários. Uma estação da linha férrea.
 - **A ferrovia que passava**: o "Trem dos Operários" (locomotiva ALCO 0-4-0ST de 1921) ia da
