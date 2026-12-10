@@ -1,6 +1,14 @@
 import { defineConfig } from 'vite'
 import fs from 'node:fs'
 import path from 'node:path'
+import { execSync } from 'node:child_process'
+
+// a versão do build para o medidor repetível (?medir, src/debug/medir-ao-vivo.js): o commit e a data
+function commitDoBuild() {
+  try { return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() } catch {
+    return (process.env.GITHUB_SHA || '').slice(0, 7) || 'desconhecido'
+  }
+}
 
 // Só no servidor de desenvolvimento: recebe quadros do gravador e salva em disco.
 function gravadorDeQuadros() {
@@ -91,6 +99,7 @@ function arteUsada(pastaSrc) {
 
 export default defineConfig({
   plugins: [gravadorDeQuadros(), arteFinal()],
+  define: { __COMMIT__: JSON.stringify(commitDoBuild()), __DATA_BUILD__: JSON.stringify(new Date().toISOString()) },
   server: { host: 'localhost' },
   // uma cópia só do three na página: a three-virtual-geometry (bancada do motor, KAN-71) importa three/webgpu e
   // three/tsl; duas cópias misturam nós do TSL e quebram os shaders

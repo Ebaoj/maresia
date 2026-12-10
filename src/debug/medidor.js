@@ -9,18 +9,12 @@
 
 import * as THREE from 'three'
 import { criarRastreador } from './rastreador.js'
+// o percentil p dos tempos (p em %): o mesmo do medidor repetível (?medir)
+import { percentil } from './medicao-conta.js'
 
 const mediana = (v) => {
   const s = [...v].sort((a, b) => a - b)
   return +s[s.length >> 1].toFixed(2)
-}
-
-// o percentil p dos tempos (p em %): o valor abaixo do qual está p% dos quadros
-const percentil = (v, p) => {
-  if (!v.length) return 0
-  const s = [...v].sort((a, b) => a - b)
-  const i = Math.min(s.length - 1, Math.max(0, Math.ceil((p / 100) * s.length) - 1))
-  return +s[i].toFixed(2)
 }
 
 export function instalar(m) {

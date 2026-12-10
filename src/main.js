@@ -76,6 +76,7 @@ import { ResolucaoDinamica } from './render/resolucao-dinamica.js'
 import { modoAmpliar, pixelRatioTela } from './render/ampliar.js'
 import { GovernadorQualidade, aplicarDegrau, Transicao } from './render/governador.js'
 import { criarCustoQuadro } from './render/custo-quadro.js'
+import { lerOpcoesMedir } from './debug/opcoes-medir.js'
 import { instalarSombraLeve, procurarSombraLeve } from './render/simplificar.js'
 import { tetoPixel } from './qualidade.js'
 import { atualizarCorte } from './render/corte-tela.js'
@@ -520,6 +521,9 @@ async function iniciar() {
   if (texturasPbr) await texturasPbr // antes de qualquer shader do WebGPU usar as texturas realistas
   if (webgpu) { prepararCenaWebgpu(cena); cena.updateMatrixWorld(); await prepararMotorPlaca(renderer, cena, camera) }
 
+  // ?medir na URL (docs/specs/2026-12-10-medidor-repetivel.md): null no jogo normal
+  const opcoesMedir = lerOpcoesMedir(location.search)
+  let medicao = null
   const contadorFps = criarContadorFps(cfg, () => (governador && governador.degrau > 0 ? governador.nome : ''))
   function quadro() {
     requestAnimationFrame(quadro)
@@ -558,9 +562,13 @@ async function iniciar() {
     }
     const t0Quadro = performance.now()
     const marcado0 = tele ? tele.somaMarcas() : 0
+    // medidor repetível (?medir, debug/medir-ao-vivo.js): o percurso fixo e o passo de 1/60 s; sem ?medir, dtMedir é
+    // vazio e o passo é o de sempre
+    const dtMedir = medicao?.antes()
     custo.inicio()
-    passo(Math.min(real, 1 / 20))
+    passo(dtMedir ?? Math.min(real, 1 / 20))
     custoQuadroMs = custo.fim()
+    if (dtMedir) medicao.depois(real * 1000, custoQuadroMs)
     // o resto do passo (jogador, câmera, mundo) sem o que já tem marca própria (casas, chunks, sombra, cena, pós)
     if (tele) tele.marcar('atualizar', Math.max(0, performance.now() - t0Quadro - (tele.somaMarcas() - marcado0)))
     // tempo até o primeiro quadro desenhado de verdade (com os shaders montados), para comparar renderizadores
@@ -597,6 +605,7 @@ async function iniciar() {
     // para os testes: o módulo three/webgpu e a troca de materiais que o jogo usa (a mesma instância do módulo)
     pbr: pbrLigado(), // a chave ?pbr=1 ligada nesta abertura
     gpu: webgpu ? { W: moduloWebgpu(), preparar: prepararCenaWebgpu } : null }
+  if (opcoesMedir) import('./debug/medir-ao-vivo.js').then((g) => { medicao = g.criarMedicaoAoVivo(window.maresia, opcoesMedir, { condicaoExtra: () => ({ resolucaoEfetiva: +resolucao.toFixed(3), ampliando: ampliando || null, cronometroPlaca: custo.temCronometroGpu }) }) })
   if (import.meta.env.DEV) import('./debug/gravador.js').then((g) => g.instalar(window.maresia))
   if (import.meta.env.DEV) import('./debug/medidor.js').then((g) => g.instalar(window.maresia))
   if (import.meta.env.DEV) import('./debug/foto-justa.js').then((g) => g.instalar(window.maresia))
