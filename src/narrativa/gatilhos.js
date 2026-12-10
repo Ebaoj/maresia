@@ -59,14 +59,18 @@ export function avaliarGatilho(g, ctx) {
 
 // a memória da borda: dispara só quando o gatilho passa de falso para verdadeiro (entrar na área, e não estar nela)
 export class Gatilhos {
-  constructor() { this.antes = new Map() }
+  constructor() {
+    this.antes = new Map()
+    this.fila = [] // as cenas que dispararam e esperam a vez (storylets.js)
+  }
 
-  disparou(id, g, ctx) {
-    const agora = avaliarGatilho(g, ctx)
+  // extra: o resto do que precisa valer junto (a cena estar disponível): a borda é a do conjunto (revisão S4)
+  disparou(id, g, ctx, extra = true) {
+    const agora = avaliarGatilho(g, ctx) && !!extra
     const antes = this.antes.get(id) ?? false
     this.antes.set(id, agora)
     return agora && !antes
   }
 
-  esquecer() { this.antes.clear() }
+  esquecer() { this.antes.clear(); this.fila.length = 0 }
 }

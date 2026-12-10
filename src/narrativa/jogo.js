@@ -94,16 +94,15 @@ export function criarNarrativaDoJogo({ cena, camera, cam, jogador, cfg, clipes =
     tecla(code, repetida = false) {
       if (diretor.emAndamento) return repetida ? true : teclaDaCena(code, diretor)
       if (repetida) return false
-      const c = escolherCena(cenas, ctx(new Set([code])), gatilhos)
+      const c = escolherCena(cenas, ctx(new Set([code])), gatilhos, false)
       if (!c) return false
       diretor.tocar(c)
       return true
     },
     atualizar(dt) {
-      if (!diretor.emAndamento) {
-        const c = escolherCena(cenas, ctx(SEM_TECLAS), gatilhos)
-        if (c) diretor.tocar(c)
-      }
+      // os gatilhos são avaliados também durante a cena: o que disparar espera na fila (revisão S4)
+      const c = escolherCena(cenas, ctx(SEM_TECLAS), gatilhos, diretor.emAndamento)
+      if (c) diretor.tocar(c)
       horaAnterior = cfg.tempo.hora
       diretor.atualizar(dt) // o diretor já pega o erro das portas dele (revisão S1)
       try {
