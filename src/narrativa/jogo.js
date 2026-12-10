@@ -102,10 +102,17 @@ export function criarNarrativaDoJogo({ cena, camera, cam, jogador, cfg, clipes =
         if (c) diretor.tocar(c)
       }
       horaAnterior = cfg.tempo.hora
-      diretor.atualizar(dt)
-      elenco.atualizar(dt)
-      visual.atualizar(dt)
-      falas.atualizar()
+      diretor.atualizar(dt) // o diretor já pega o erro das portas dele (revisão S1)
+      try {
+        elenco.atualizar(dt)
+        visual.atualizar(dt)
+        falas.atualizar()
+      } catch (e) {
+        // erro no desenho do elenco ou do balão: a cena acaba e o jogo segue (nunca congela o quadro)
+        console.warn('Narrativa: erro ao desenhar a cena; a cena foi encerrada', e)
+        diretor.pular()
+        controle.devolver()
+      }
     },
   }
 }

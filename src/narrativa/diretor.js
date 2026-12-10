@@ -52,6 +52,16 @@ export class Diretor {
 
   emitir(e) { this.eventos.push(e) }
 
+  // roda fn e pega o erro: avisa no console, registra o evento e devolve false. Erro de porta não pode subir para o
+  // quadro do jogo (revisão S1: um passo que lançava a cada quadro congelava o jogo até o limite da cena)
+  seguro(onde, fn) {
+    try { fn(); return true } catch (e) {
+      console.warn(`Cena ${this.cena?.nome ?? '?'}: erro em ${onde}; o passo foi encerrado`, e)
+      this.emitir(`erro:${onde}`)
+      return false
+    }
+  }
+
   // ---- pontos: [x, z], { relativo: [dx, dz] } a partir do jogador no começo da cena, { x, z }, ou um nome
   ponto(p) {
     const o = this.origem
@@ -92,10 +102,12 @@ export class Diretor {
     this.origem = { x: j.x, y: j.y ?? 0, z: j.z }
     this.pausadoAntes = p.relogio?.pausado?.() ?? false
     this.emAndamento = true
-    p.controle?.tomar()
+    this.seguro('controle', () => p.controle?.tomar())
     for (const [nome, def] of Object.entries(cena.elenco || {})) {
-      p.elenco?.entrar(nome, def, fixar(this.ponto(def.em ?? { relativo: [0, -3] })))
-      if (def.olhar) p.elenco?.ordem(nome, { acao: 'olhar', alvo: def.olhar })
+      this.seguro(`elenco ${nome}`, () => {
+        p.elenco?.entrar(nome, def, fixar(this.ponto(def.em ?? { relativo: [0, -3] })))
+        if (def.olhar) p.elenco?.ordem(nome, { acao: 'olhar', alvo: def.olhar })
+      })
     }
     this.seguir()
   }
@@ -104,10 +116,11 @@ export class Diretor {
     if (!this.emAndamento) return
     this.t += dt
     if (this.t > (this.cena.limite ?? LIMITE_CENA)) { this.encerrar('estourou'); return }
-    for (const r of this.paralelos) r.atualizar(dt)
+    for (const r of this.paralelos) if (!this.seguro(`passo paralelo ${r.tipo}`, () => r.atualizar(dt))) r.pronto = true
     this.paralelos = this.paralelos.filter((r) => !r.pronto)
     if (this.atual) {
-      this.atual.atualizar(dt)
+      const r = this.atual
+      if (!this.seguro(`passo ${r.tipo}`, () => r.atualizar(dt))) r.pronto = true
       const auto = this.opcoes.auto
       if (auto && this.atual && !this.atual.pronto) {
         if (this.atual.esperando === 'avancar' && this.atual.tEspera >= (auto.avancarEm ?? 0.2)) this.avancar()
@@ -125,7 +138,9 @@ export class Diretor {
       const i = this.indice++
       this.passoAtual = i
       this.ultimoPasso = i
-      const r = this.iniciar(passos[i])
+      let r = null
+      if (!this.seguro(`passo ${passos[i]?.tipo}`, () => { r = this.iniciar(passos[i]) })) continue
+      r.tipo = passos[i].tipo
       if (r.pronto) continue
       if (passos[i].paralelo && !INTERATIVOS.includes(passos[i].tipo)) this.paralelos.push(r)
       else this.atual = r
@@ -133,9 +148,15 @@ export class Diretor {
     if (this.emAndamento && !this.atual && this.indice >= passos.length && !this.paralelos.length) this.encerrar('terminou')
   }
 
-  avancar() { this.atual?.avancar?.() }
+  avancar() {
+    const r = this.atual
+    if (r && !this.seguro(`avançar ${r.tipo}`, () => r.avancar?.())) r.pronto = true
+  }
 
-  escolher(i) { this.atual?.escolher?.(i) }
+  escolher(i) {
+    const r = this.atual
+    if (r && !this.seguro(`escolher ${r.tipo}`, () => r.escolher?.(i))) r.pronto = true
+  }
 
   sinal(nome) {
     this.sinais.add(nome)
@@ -147,26 +168,28 @@ export class Diretor {
   encerrar(motivo) {
     const p = this.portas
     const cena = this.cena
-    if (motivo !== 'terminou') {
-      // o que fica dos passos começados e dos que faltam
-      if (this.atual && !this.atual.pronto) this.atual.efeitoFinal?.()
-      for (const r of this.paralelos) r.efeitoFinal?.()
-      const passos = cena.passos || []
-      for (let i = this.indice; i < passos.length; i++) this.efeitoFinal(passos[i])
-      this.emitir(motivo)
-    }
+    // cada parte do fim num seguro próprio: uma porta quebrada não impede as outras, e o controle sempre volta
+    const atual = this.atual
+    const paralelos = this.paralelos
     this.atual = null
     this.paralelos = []
     this.emAndamento = false
-    p.hud?.fechar()
-    p.camera?.voltar(motivo === 'terminou' ? (cena.voltarCamera ?? 0.8) : 0)
-    p.relogio?.parar?.(this.pausadoAntes)
-    for (const [nome, def] of Object.entries(cena.elenco || {})) if (def.sai) p.elenco?.sair(nome)
-    p.estado?.somar(`vista:${cena.nome}`)
-    p.estado?.salvar?.()
+    if (motivo !== 'terminou') {
+      // o que fica dos passos começados e dos que faltam
+      if (atual && !atual.pronto && atual.efeitoFinal) this.seguro('pular', () => atual.efeitoFinal())
+      for (const r of paralelos) if (r.efeitoFinal) this.seguro('pular', () => r.efeitoFinal())
+      const passos = cena.passos || []
+      for (let i = this.indice; i < passos.length; i++) this.seguro('pular', () => this.efeitoFinal(passos[i]))
+      this.emitir(motivo)
+    }
+    this.seguro('fechar o hud', () => p.hud?.fechar())
+    this.seguro('voltar a câmera', () => p.camera?.voltar(motivo === 'terminou' ? (cena.voltarCamera ?? 0.8) : 0))
+    this.seguro('devolver o relógio', () => p.relogio?.parar?.(this.pausadoAntes))
+    for (const [nome, def] of Object.entries(cena.elenco || {})) if (def.sai) this.seguro(`tirar ${nome}`, () => p.elenco?.sair(nome))
+    this.seguro('salvar', () => { p.estado?.somar(`vista:${cena.nome}`); p.estado?.salvar?.() })
     this.emitir(`fim:${cena.nome}`)
-    p.controle?.devolver()
-    this.onFim?.(motivo === 'interrompida' ? 'interrompida' : motivo)
+    this.seguro('devolver o controle', () => p.controle?.devolver())
+    this.seguro('aviso de fim', () => this.onFim?.(motivo))
   }
 
   // ---- os passos
