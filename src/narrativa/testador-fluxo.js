@@ -133,7 +133,16 @@ function tocarAteOFim(cena, escolhas) {
   return null
 }
 
-export function testarFluxo(cenas, { estadoInicial = {}, limiteEstados = 2000 } = {}) {
+// o ator que o gatilho "perto" procura (perto, ou tecla com perto)
+function atorDoGatilho(g) {
+  if (g?.tipo === 'perto') return g.ator
+  if (g?.tipo === 'tecla' && g.perto) return g.perto.ator
+  return null
+}
+
+// atoresDoMundo: os nomes dos atores que o jogo põe no mundo (jogo.js atoresDoMundo); somam-se os do elenco das
+// cenas que ficam no mundo depois da cena (sem `sai`)
+export function testarFluxo(cenas, { estadoInicial = {}, limiteEstados = 2000, atoresDoMundo = [] } = {}) {
   const erros = []
   const avisos = []
   const validas = []
@@ -144,10 +153,20 @@ export function testarFluxo(cenas, { estadoInicial = {}, limiteEstados = 2000 } 
   }
   const manuais = validas.filter((c) => !c.quando?.gatilho).map((c) => c.nome)
 
-  // alcance
-  const alcancaveis = alcance(validas, { ...estadoInicial }, limiteEstados, avisos)
+  // "perto" de quem não existe nunca dispara no jogo: fica fora da busca e é acusado
+  const existentes = new Set(atoresDoMundo)
+  for (const c of validas) for (const [n, def] of Object.entries(c.elenco || {})) if (!def?.sai) existentes.add(n)
+  const semAtor = new Map()
   for (const c of validas) {
-    if (c.quando?.gatilho && !alcancaveis.has(c.nome)) erros.push(`cena "${c.nome}": inalcançável (nenhum estado da história deixa a condição verdadeira)`)
+    const a = atorDoGatilho(c.quando?.gatilho)
+    if (a !== null && !existentes.has(a)) semAtor.set(c.nome, a)
+  }
+
+  // alcance
+  const alcancaveis = alcance(validas.filter((c) => !semAtor.has(c.nome)), { ...estadoInicial }, limiteEstados, avisos)
+  for (const c of validas) {
+    if (semAtor.has(c.nome)) erros.push(`cena "${c.nome}": inalcançável: o gatilho procura o ator "${semAtor.get(c.nome)}", que não existe no mundo nem fica no elenco de cena nenhuma`)
+    else if (c.quando?.gatilho && !alcancaveis.has(c.nome)) erros.push(`cena "${c.nome}": inalcançável (nenhum estado da história deixa a condição verdadeira)`)
   }
 
   // fim

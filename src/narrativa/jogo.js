@@ -67,7 +67,10 @@ export function criarNarrativaDoJogo({ cena, camera, cam, jogador, cfg, clipes =
   const ctx = (teclas) => {
     ctxJ.x = jogador.pos.x
     ctxJ.z = jogador.pos.z
-    return { jogador: ctxJ, atores: atoresDoMundo(), hora: cfg.tempo.hora, horaAnterior, teclas, ler: (k) => estado.ler(k) }
+    // o gatilho "perto" vale para os atores do mundo e para os do elenco que ficaram em cena (o testador conta igual)
+    const atores = atoresDoMundo()
+    for (const [n, a] of elenco.atores) atores[n] = a.pos
+    return { jogador: ctxJ, atores, hora: cfg.tempo.hora, horaAnterior, teclas, ler: (k) => estado.ler(k) }
   }
 
   const tocar = (nome) => {

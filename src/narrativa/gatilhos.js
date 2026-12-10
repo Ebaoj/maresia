@@ -11,8 +11,18 @@ import { avaliar } from './condicoes.js'
 
 export const TIPOS_GATILHO = ['area', 'perto', 'tecla', 'hora', 'condicao']
 
+// área sem nenhum ponto dentro (raio 0 ou negativo, min maior que max): nunca dispara
+export function areaVazia(a) {
+  if (!a) return true
+  if (a.centro) return !((a.raio ?? 1) > 0)
+  if (a.min && a.max) return a.min[0] > a.max[0] || a.min[1] > a.max[1]
+  return true
+}
+
+export const horaValida = (h) => typeof h === 'number' && h >= 0 && h < 24
+
 function naArea(a, p) {
-  if (!a || !p) return false
+  if (!a || !p || areaVazia(a)) return false
   if (a.centro) return Math.hypot(p.x - a.centro[0], p.z - a.centro[1]) <= (a.raio ?? 1)
   if (a.min && a.max) return p.x >= a.min[0] && p.x <= a.max[0] && p.z >= a.min[1] && p.z <= a.max[1]
   return false
@@ -41,7 +51,7 @@ export function avaliarGatilho(g, ctx) {
       if (g.area && !naArea(g.area, ctx.jogador)) return false
       if (g.perto && !pertoDe(g.perto, ctx)) return false
       return true
-    case 'hora': return cruzou(ctx.horaAnterior, ctx.hora, g.hora)
+    case 'hora': return horaValida(g.hora) && cruzou(ctx.horaAnterior, ctx.hora, g.hora)
     case 'condicao': return avaliar(g.se, ctx)
     default: return false
   }

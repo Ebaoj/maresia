@@ -2,7 +2,7 @@
 // (vazia = cena no formato). O testador de fluxo chama isto antes de tudo.
 
 import { TIPOS_PASSO, ACOES_CAMERA, ACOES_ATOR, INTERATIVOS } from './diretor.js'
-import { TIPOS_GATILHO } from './gatilhos.js'
+import { TIPOS_GATILHO, areaVazia, horaValida } from './gatilhos.js'
 
 function pontoValido(p) {
   if (typeof p === 'string') return true
@@ -14,9 +14,17 @@ function pontoValido(p) {
 function validarGatilho(g, erro) {
   if (!g || typeof g !== 'object') return erro('gatilho sem formato')
   if (!TIPOS_GATILHO.includes(g.tipo)) return erro(`gatilho de tipo desconhecido "${g.tipo}" (vale: ${TIPOS_GATILHO.join(', ')})`)
-  if (g.tipo === 'area' && !((Array.isArray(g.centro) && typeof g.raio === 'number') || (Array.isArray(g.min) && Array.isArray(g.max)))) erro('gatilho area precisa de centro e raio, ou de min e max')
+  const formaArea = (a) => (Array.isArray(a?.centro) && typeof a.raio === 'number') || (Array.isArray(a?.min) && Array.isArray(a?.max))
+  if (g.tipo === 'area') {
+    if (!formaArea(g)) erro('gatilho area precisa de centro e raio, ou de min e max')
+    else if (areaVazia(g)) erro('gatilho area é uma área vazia (raio menor ou igual a 0, ou min maior que max): inalcançável')
+  }
+  if (g.tipo === 'tecla' && g.area) {
+    if (!formaArea(g.area)) erro('gatilho tecla: a area precisa de centro e raio, ou de min e max')
+    else if (areaVazia(g.area)) erro('gatilho tecla com área vazia (raio menor ou igual a 0, ou min maior que max): inalcançável')
+  }
   if (g.tipo === 'perto' && typeof g.ator !== 'string') erro('gatilho perto precisa de ator')
-  if (g.tipo === 'hora' && typeof g.hora !== 'number') erro('gatilho hora precisa de hora (número)')
+  if (g.tipo === 'hora' && !horaValida(g.hora)) erro('gatilho hora precisa de hora entre 0 e menos de 24')
   if (g.tipo === 'condicao' && !g.se) erro('gatilho condicao precisa de se')
 }
 
