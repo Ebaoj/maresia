@@ -85,3 +85,16 @@ Fora de `src/`: `laboratorio.js` (raiz de `src/`, página `laboratorio.html`, o 
 | Campo do Urubu | `mundo/urubu1932.js` (monta) e `mundo/urubu-*.js` (planta, galpão, gente, noite) | fato e hipótese no cabeçalho de `urubu-planta.js` |
 | Corpo e animação do jogador | `jogador/corpo.js`, `jogador/animador.js`, `jogador/motion-matching.js`, `jogador/retarget.js` | movimentos do Mixamo convertidos para o esqueleto padrão |
 | Medir desempenho | `debug/medidor.js`, `debug/rastreador.js`, `debug/marcas.js`; scripts `scripts/regua.mjs`, `scripts/bench-*.mjs` | só no modo de desenvolvimento |
+
+## Caça a duplicação (à mão, fora do CI)
+
+Antes de mexer num assunto, ver se ele tem cópia em outro arquivo (conserto numa cópia só é o defeito a evitar):
+
+```
+node scripts/duplicacao.mjs                 # src/, janela de 10 linhas úteis, lista os 30 maiores
+node scripts/duplicacao.mjs --janela 6 --mostrar 100
+```
+
+Em 10/12 (671a60c), com janela 10: 3 blocos entre arquivos, 35 linhas úteis. `mundo/casa1932.js` e `mundo/kit1932.js`
+repetem `contornoVao` e o cálculo da altura do lote; `pos/profundidade.js` e `pos/profundidade-gpu.js` repetem a
+ordem das passadas do desfoque (longe, perto, junta). Não entra no CI até o Joabe decidir (teste: `testes/unidade/duplicacao.test.js`).

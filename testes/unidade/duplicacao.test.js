@@ -9,7 +9,7 @@ const bloco = (n, recuo = '  ', nome = 'x') =>
 
 describe('caça a duplicação (scripts/duplicacao.mjs)', () => {
   it('normaliza: tira linha vazia, comentário de linha inteira e linha só de fecha-chave, e junta os espaços', () => {
-    const texto = ['// cabeçalho', '', 'function a() {', '    return   1 +  2', '  }', '/* bloco */', '  * meio', '*/', 'a()'].join('\n')
+    const texto = ['// cabeçalho', '', 'function a() {', '    return   1 +  2', '  }', '/* bloco', '  * meio', '*/', 'a()'].join('\n')
     const u = linhasUteis(texto)
     expect(u.map((l) => l.texto)).toEqual(['function a() {', 'return 1 + 2', 'a()'])
     expect(u.map((l) => l.n)).toEqual([3, 4, 9]) // número da linha no arquivo original (começa em 1)
