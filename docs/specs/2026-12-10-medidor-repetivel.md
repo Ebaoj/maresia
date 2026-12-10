@@ -76,5 +76,61 @@ Rodar só eles: `npx vitest run testes/unidade/medidor-repetivel.test.js`.
 `npx vitest run --hookTimeout=60000 --testTimeout=60000` e
 `npx vite build --base=/maresia/ --outDir /tmp/claude-1001/medidor-dist`, saída na seção Evidências.
 
+## O que foi feito
+- `src/debug/medicao-conta.js` (puro): `percentil` (agora o mesmo do `debug/medidor.js`), `resumir`, `contarAcima`,
+  `piores`, `detectarTetoTrinta`, `lerOpcoesMedir`, `criarColeta`, `textoResultado`.
+- `src/debug/percurso-medir.js` (puro): os 3 trechos fixos, `planejarPercurso(segundos)` e `comandosDoQuadro(plano, n)`.
+  Praça: vista da Coluna da Hora (4240,8; 2164,1), anda 60% para a coluna (para antes dela) e gira a câmera. Rua: cadeia 414 do casario, de
+  (3792; 2346) para leste-nordeste, correndo. Beira-mar: o começo antigo da Praia de Iracema (5263,7; 1119,7), corre
+  para o oeste e gira no fim.
+- `src/debug/medir-ao-vivo.js`: espera `maresia.pronto`, para o relógio, troca `Math.random` pelo gerador com
+  semente, liga o contador de FPS do jogo (`ui/contador-fps.js`), usa o rastreador (`debug/rastreador.js`) para as
+  pistas dos quadros acima de 50 ms, guarda as trocas do governador, lê a bateria, e no fim restaura tudo e mostra o
+  quadro (aviso do teto de 30 em destaque, "Copiar resultado" com texto + JSON, "Fechar").
+- `src/main.js`: `lerOpcoesMedir(location.search)`; `import()` do medidor só dentro de `if (opcoesMedir)`; no laço,
+  `passo(dtMedir ?? Math.min(real, 1 / 20))` e `medicao.depois(real * 1000, custoQuadroMs)` só com medição.
+- `vite.config.js`: `define` de `__COMMIT__` (git, ou `GITHUB_SHA`) e `__DATA_BUILD__`.
+
+## Notas
+- O teste "conta os intervalos acima de 33, 50 e 100 ms" foi escrito com a conta errada (esperava 5 e 3); a conta
+  certa da lista é 6 e 4. Corrigido no commit `feat:` (o teste continua pedindo "estritamente acima").
+- Não verificável no lab (sem placa, o jogo não monta): se os pontos da rua e da beira-mar deixam o jogador andar
+  livre. Como verificar: no quadro do resultado, "andou" por trecho (esperado ~40 m na praça, ~170 m na rua, ~140 m
+  na beira-mar com 120 s); se der perto de 0, o ponto bateu em parede e precisa mudar.
+- O tempo das animações (`uTempo`) começa de onde o jogo estava ao carregar; com passo fixo o resto é igual. A
+  montagem das casas tem orçamento por tempo: numa máquina mais lenta os blocos chegam em quadros diferentes.
+- Mexer no mouse durante a medição muda a câmera (o teclado é sobrescrito a cada quadro).
+
 ## Evidências
-(preenchido no fim)
+Vermelho (commit `f681e99`, só os testes e os esqueletos), `npx vitest run testes/unidade/medidor-repetivel.test.js`:
+```
+ Test Files  1 failed (1)
+      Tests  15 failed (15)
+(15 AssertionError, nenhum TypeError/ReferenceError/SyntaxError)
+```
+Verde, só o arquivo novo:
+```
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+```
+Suíte inteira, `npx vitest run --hookTimeout=60000 --testTimeout=60000` (antes: 666 ok):
+```
+ Test Files  117 passed | 1 skipped (118)
+      Tests  681 passed | 4 skipped (685)
+```
+Build, `npx vite build --base=/maresia/ --outDir /tmp/claude-1001/medidor-dist` (saída 0):
+```
+assets/medir-ao-vivo-CrMgeDgF.js             7.96 kB │ gzip:     3.75 kB
+✓ built in 1m 19s
+```
+No bundle: `commit:"f681e99"` e `dataBuild:"2026-12-10T13:12:31.755Z"` (o build rodou antes do commit `feat:`; no
+Pages sai o commit publicado). O medidor fica num pedaço à parte (`medir-ao-vivo-*.js`), carregado só com `?medir`.
+
+Depois da suíte e do build, o commit `672fc53` mudou só um número do percurso (praça: anda 60% em vez de 75%);
+rodado de novo: `npx vitest run testes/unidade/medidor-repetivel.test.js testes/unidade/custo-quadro.test.js`:
+```
+ Test Files  2 passed (2)
+      Tests  17 passed (17)
+```
+
+Eval de uso: não roda no lab (sem placa). Fica para o Joabe no Mac, depois de publicado, pelo roteiro acima.
