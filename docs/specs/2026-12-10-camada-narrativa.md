@@ -99,8 +99,10 @@ formato, cena com gatilho inalcançável, cena que não termina (estoura o limit
 os caminhos de escolha), marca lida e nunca escrita; e avisa marca escrita e nunca lida. **Aceite:** catálogo real sem
 erro; catálogos feitos para falhar acusam cada caso.
 
-**R13.** ENQUANTO não houver `?cena` nem cena do catálogo com gatilho, O SISTEMA DEVE deixar o jogo como hoje: o
-módulo de narrativa nem é carregado. **Aceite:** teste de `precisaNarrativa` e do catálogo do jogo.
+**R13.** ENQUANTO não houver `?cena` nem cena do catálogo com gatilho, O SISTEMA DEVE deixar o jogo como hoje: a
+máquina da narrativa (`narrativa/jogo.js`) nem é carregada; o `main.js` importa direto só `narrativa/url.js` e o
+catálogo (JSON pequeno). **Aceite:** teste de `precisaNarrativa`, do catálogo do jogo e do import dinâmico no `main.js`;
+no build, o diretor fica num pedaço separado (`jogo-*.js`).
 
 **R14.** O SISTEMA DEVE aceitar o ink como fonte de conversa por um adaptador com a mesma interface do roteiro em JSON
 do jogo (fala, escolhas, fim, marcas). **Aceite:** o mesmo teste roda no roteiro JSON e num `Story` falso com a API do
@@ -209,7 +211,8 @@ import dinâmico do `main.js`. O save novo não toca o do painel; apagar `maresi
 | R9 | `narrativa-elenco.test.js` | seção Evidências |
 | R12, R13, R11 | `narrativa-fluxo.test.js` | seção Evidências |
 | R14 | `narrativa-roteiro.test.js` | seção Evidências |
-| R10 | eval de uso 1 e 2 (Mac) | pendente no Mac |
+| R5 a R11 (portas reais) | `narrativa-jogo.test.js` (integração com DOM falso; escrito depois da ligação) | seção Evidências |
+| R10 (visual) | eval de uso 1 e 2 (Mac) | pendente no Mac |
 
 ## 15. Como verificar
 - `npx vitest run --hookTimeout=60000 --testTimeout=60000` (suíte inteira) e `npx vitest run testes/unidade/narrativa-*`.
@@ -218,12 +221,70 @@ import dinâmico do `main.js`. O save novo não toca o do painel; apagar `maresi
 
 ## 16. Definição de pronto
 - [x] Lacunas respondidas e decisões registradas (D1, D2 com padrão).
-- [ ] Testes vistos falhando antes do código.
-- [ ] Requisitos com evidência na tabela de rastreio.
-- [ ] Suíte e build verdes, saída colada.
+- [x] Testes vistos falhando antes do código (commit d899f12; o de integração `narrativa-jogo` veio depois, anotado).
+- [x] Requisitos com evidência na tabela de rastreio (R10 visual fica para o eval no Mac).
+- [x] Suíte e build verdes, saída colada.
 - [ ] Revisão por subagente de contexto limpo (o maresia-jogo faz depois).
 - [ ] Eval de uso no Mac.
-- [ ] Commit no ramo `w/narrativa`; sem push.
+- [x] Commit no ramo `w/narrativa`; sem push.
 
 ## Evidências
-(preenchido no fim)
+
+### Vermelho (antes do código, commit d899f12, esqueletos vazios em `src/narrativa/`)
+```
+$ npx vitest run testes/unidade/narrativa-
+ Test Files  7 failed (7)
+      Tests  58 failed | 7 passed (65)
+AssertionError: expected [] to deeply equal [ 'sinal:s1', 'sinal:s2', 'sinal:s3' ]
+AssertionError: expected null to be 'estourou' // Object.is equality
+AssertionError: expected +0 to be close to -1, received difference is 1, but expected 0.05
+...
+```
+Os 7 que já passavam são guardas de regressão que valem com o esqueleto vazio (ex.: "sem cinema e com o cinema
+desligado: a câmera é a de hoje, número a número"; "o outro caminho termina sem a marca").
+
+### Verde da narrativa
+```
+$ npx vitest run testes/unidade/narrativa-
+ Test Files  8 passed (8)
+      Tests  68 passed (68)
+```
+
+### Suíte inteira (antes: 666 ok)
+```
+$ npx vitest run --hookTimeout=60000 --testTimeout=60000
+ Test Files  124 passed | 1 skipped (125)
+      Tests  734 passed | 4 skipped (738)
+   Duration  279.26s
+```
+
+### Build
+```
+$ npx vite build --base=/maresia/ --outDir /tmp/claude-1001/narrativa-dist
+/tmp/claude-1001/narrativa-dist/assets/jogo-CLTCp-5V.js     22.93 kB │ gzip: 8.45 kB
+/tmp/claude-1001/narrativa-dist/assets/index-BPNzbVk6.js 9,346.04 kB │ gzip: 2,974.99 kB
+✓ built in 2m 21s
+```
+O diretor, a câmera de cinema, o elenco e as falas ficam só no pedaço `jogo-*.js` (o texto "passo desconhecido" só
+aparece nele); o pedaço principal leva só o catálogo (`teste-dois-bonecos`) e o `url.js`.
+
+### Testador de fluxo
+```
+$ node scripts/testar-fluxo.mjs
+1 cena(s) em /home/joabe/Projetos/maresia-wt/narrativa/src/narrativa/cenas
+alcançáveis: (nenhuma com gatilho)
+manuais (só por ?cena=): teste-dois-bonecos
+aviso: marca "teste.viu": é escrita e nunca é lida
+fluxo sem erro
+```
+
+### O que não foi feito e pode dar errado
+- Nada foi visto numa tela: balão, papel, bonecos e câmera de cinema só foram testados por lógica (sem GPU no lab).
+  O eval de uso 1 a 5 (seção 14) precisa rodar no Mac antes de publicar.
+- O percurso de matrizes (`src/render/percurso-topo.js`) diz tratar "filho novo na hora", e os atores da multidão já
+  entram na cena depois do carregamento; mesmo assim, bonecos que entram e saem no meio do jogo não foram vistos numa
+  tela. Se no Mac o boneco aparecer parado no lugar errado ou sem sombra, é aqui.
+- O inkjs não está instalado (D1): o adaptador foi testado com um `Story` falso com a API pública do inkjs, não com o
+  inkjs de verdade.
+- O balão sobre a cabeça usa a altura fixa de 2,05 m acima do pé do boneco.
+- O jogador não se move por roteiro e não vira para quem fala (fora do escopo).
