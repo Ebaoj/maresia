@@ -76,7 +76,7 @@ import { ResolucaoDinamica } from './render/resolucao-dinamica.js'
 import { modoAmpliar, pixelRatioTela } from './render/ampliar.js'
 import { GovernadorQualidade, aplicarDegrau, Transicao } from './render/governador.js'
 import { criarCustoQuadro } from './render/custo-quadro.js'
-import { lerOpcoesMedir } from './debug/medicao-conta.js'
+import { lerOpcoesMedir } from './debug/opcoes-medir.js'
 import { instalarSombraLeve, procurarSombraLeve } from './render/simplificar.js'
 import { tetoPixel } from './qualidade.js'
 import { atualizarCorte } from './render/corte-tela.js'
@@ -605,7 +605,7 @@ async function iniciar() {
     // para os testes: o módulo three/webgpu e a troca de materiais que o jogo usa (a mesma instância do módulo)
     pbr: pbrLigado(), // a chave ?pbr=1 ligada nesta abertura
     gpu: webgpu ? { W: moduloWebgpu(), preparar: prepararCenaWebgpu } : null }
-  if (opcoesMedir) import('./debug/medir-ao-vivo.js').then((g) => { medicao = g.criarMedicaoAoVivo(window.maresia, opcoesMedir, { condicaoExtra: () => ({ resolucaoEfetiva: +resolucao.toFixed(3), ampliando: ampliando || null }) }) })
+  if (opcoesMedir) import('./debug/medir-ao-vivo.js').then((g) => { medicao = g.criarMedicaoAoVivo(window.maresia, opcoesMedir, { condicaoExtra: () => ({ resolucaoEfetiva: +resolucao.toFixed(3), ampliando: ampliando || null, cronometroPlaca: custo.temCronometroGpu }) }) })
   if (import.meta.env.DEV) import('./debug/gravador.js').then((g) => g.instalar(window.maresia))
   if (import.meta.env.DEV) import('./debug/medidor.js').then((g) => g.instalar(window.maresia))
   if (import.meta.env.DEV) import('./debug/foto-justa.js').then((g) => g.instalar(window.maresia))

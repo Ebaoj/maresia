@@ -44,6 +44,9 @@ export function criarMedicaoAoVivo(m, opcoes, {
   global = globalThis,
   ambiente = ambienteNavegador(),
   condicaoExtra = () => ({}),
+  documento = globalThis.document,
+  prazoProntoMs = 60000, // revisão S2: o carregamento que não termina não segura a medição para sempre
+  fatorPrazo = 6, // revisão S2: passou de 6 vezes o tempo pedido (em tempo real), termina com o que tem
 } = {}) {
   const plano = planejarPercurso(opcoes.segundos)
   const coleta = criarColeta()
@@ -57,6 +60,13 @@ export function criarMedicaoAoVivo(m, opcoes, {
   const trocasGovernador = []
   let degrauAntes = null
   let bateria = null
+  let prontoAtrasou = false
+  let parcial = false
+  // revisão S4: a aba saiu de vista (ou o Mac dormiu) desde o último quadro: esse intervalo não é do jogo
+  let escondeu = false
+  const aoMudarVista = () => { if (documento?.hidden) escondeu = true }
+  documento?.addEventListener?.('visibilitychange', aoMudarVista)
+  const tCriado = agora()
 
   const nomeDegrau = () => (m.governador ? m.governador.nome : null)
   const lerBateria = () => (bateria ? { carregando: !!bateria.charging, nivel: bateria.level } : ambiente.bateria)
@@ -78,7 +88,12 @@ export function criarMedicaoAoVivo(m, opcoes, {
     pronto: null,
     // logo antes do passo: aplica o percurso deste quadro e devolve o dt fixo (null = não está medindo)
     antes() {
-      if (!med.ativo || !comecou) return null
+      if (!med.ativo) return null
+      if (!comecou) {
+        if (agora() - tCriado <= prazoProntoMs) return null
+        prontoAtrasou = true // o jogo não terminou de carregar no prazo: mede assim mesmo, e o resultado diz
+        comecar()
+      }
       atual = comandosDoQuadro(plano, n)
       if (!atual) return null
       if (atual.teleporte) {
@@ -96,7 +111,11 @@ export function criarMedicaoAoVivo(m, opcoes, {
       const pistas = rast ? rast.quadro(anterior, t, 50) : null
       anterior = t
       const p = m.jogador?.pos
-      if (atual.assentando) coleta.descartado({ intervaloMs })
+      // mais de 5 s num quadro não é o jogo: é a aba escondida ou o Mac dormindo
+      if (escondeu || intervaloMs > 5000) {
+        coleta.escondido({ intervaloMs })
+        if (!documento?.hidden) escondeu = false
+      } else if (atual.assentando) coleta.descartado({ intervaloMs })
       else {
         coleta.quadro({ intervaloMs, custoMs, t: (t - t0) / 1000, trecho: atual.trecho,
           pos: p ? [Math.round(p.x), Math.round(p.z)] : null, pistas: pistas ? pistas.pistas : [] })
@@ -106,10 +125,12 @@ export function criarMedicaoAoVivo(m, opcoes, {
       n++
       if (n % 30 === 0) progresso(`medindo (não mexa): ${atual.trecho} · ${Math.round(n * plano.dt)} de ${opcoes.segundos} s de percurso`)
       if (n >= plano.total) terminar(t)
+      else if (t - t0 > fatorPrazo * opcoes.segundos * 1000) { parcial = true; terminar(t) }
     },
   }
 
   function comecar() {
+    if (comecou || !med.ativo) return
     guardado.pausado = m.cfg.tempo.pausado
     guardado.hora = m.cfg.tempo.hora
     guardado.mostrarFps = m.cfg.desempenho?.mostrarFps
@@ -134,11 +155,17 @@ export function criarMedicaoAoVivo(m, opcoes, {
     m.cfg.tempo.pausado = guardado.pausado
     if (m.cfg.desempenho) m.cfg.desempenho.mostrarFps = guardado.mostrarFps
     Math.random = guardado.random
+    // revisão S3: a hora do jogo e a inclinação da câmera voltam ao que eram
+    m.cfg.tempo.hora = guardado.hora
+    if (m.cam) m.cam.pitch = guardado.pitch
+    documento?.removeEventListener?.('visibilitychange', aoMudarVista)
     const r = coleta.resultado({
       versao: VERSAO,
       quando: new Date().toISOString(),
       percurso: { segundos: opcoes.segundos, semente: opcoes.semente, hora: HORA_MEDIR, dt: +plano.dt.toFixed(5),
         quadrosPlanejados: plano.total, trechos: plano.trechos.map((x) => x.nome) },
+      prontoAtrasou,
+      parcial,
       duracaoRealS: +((t - t0) / 1000).toFixed(1),
       condicao: condicao(),
       governador: { inicio: trocasGovernador[0]?.degrau ?? null, fim: nomeDegrau(), trocas: trocasGovernador.slice(1) },
@@ -153,6 +180,7 @@ export function criarMedicaoAoVivo(m, opcoes, {
   const nav = globalThis.navigator
   if (nav?.getBattery) nav.getBattery().then((b) => { bateria = b }).catch(() => {})
   // começa com o jogo carregado (modelos em segundo plano: maresia.pronto)
+  progresso('esperando o jogo carregar para medir (não mexa)')
   med.pronto = Promise.resolve(m.pronto).then(comecar)
   return med
 }
