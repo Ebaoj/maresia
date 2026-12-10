@@ -17,20 +17,28 @@ export const MIGRACOES = {
   0: (s) => ({ versao: 1, marcas: { ...(s && typeof s.marcas === 'object' ? s.marcas : {}) } }),
 }
 
+const objeto = (x) => !!x && typeof x === 'object' && !Array.isArray(x)
+
+// { ok, save, aplicadas, motivo, estragado }. estragado = o save não tem conserto (não é objeto, versao inválida,
+// migração que lança ou que devolve lixo): quem lê guarda o texto à parte e começa do zero (revisão S5)
 export function migrar(save, versaoAtual = VERSAO, migracoes = MIGRACOES) {
-  let s = save && typeof save === 'object' ? save : {}
-  let v = Number.isInteger(s.versao) ? s.versao : 0
+  const estragado = (motivo, aplicadas = []) => ({ ok: false, estragado: true, save, aplicadas, motivo })
+  if (!objeto(save)) return estragado('o save não é um objeto')
+  let s = save
+  if ('versao' in s && !(Number.isInteger(s.versao) && s.versao >= 0)) return estragado(`versão inválida (${JSON.stringify(s.versao)})`)
+  let v = 'versao' in s ? s.versao : 0
   if (v > versaoAtual) return { ok: false, save: s, aplicadas: [], motivo: `save mais novo que o jogo (versão ${v}; o jogo lê até a ${versaoAtual})` }
   const aplicadas = []
   while (v < versaoAtual) {
     const m = migracoes[v]
     if (typeof m !== 'function') return { ok: false, save: s, aplicadas, motivo: `falta a migração da versão ${v} para a ${v + 1}` }
-    s = m(s)
+    try { s = m(s) } catch (e) { return estragado(`a migração da versão ${v} para a ${v + 1} falhou: ${e?.message ?? e}`, aplicadas) }
+    if (!objeto(s)) return estragado(`a migração da versão ${v} para a ${v + 1} não devolveu um save`, aplicadas)
     aplicadas.push(v)
     v++
     s.versao = v
   }
-  if (!s.marcas || typeof s.marcas !== 'object') s.marcas = {}
+  if (!objeto(s.marcas)) s.marcas = {}
   return { ok: true, save: s, aplicadas, motivo: '' }
 }
 
@@ -55,12 +63,16 @@ export class EstadoHistoria {
     let texto = null
     try { texto = this.armazenamento?.getItem(this.chave) ?? null } catch { return { ok: true } }
     if (texto === null) return { ok: true }
-    let bruto
-    try { bruto = JSON.parse(texto) } catch {
+    const guardarEstragado = (motivo) => {
       try { this.armazenamento.setItem(`${this.chave}.estragado`, texto) } catch { /* sem espaço: segue */ }
-      return { ok: true, estragado: true }
+      console.warn(`História: save estragado (${motivo}); começou do zero, cópia em ${this.chave}.estragado`)
+      return { ok: true, estragado: true, motivo }
     }
-    const r = migrar(bruto, this.versao, this.migracoes)
+    let bruto
+    try { bruto = JSON.parse(texto) } catch { return guardarEstragado('não é JSON') }
+    let r
+    try { r = migrar(bruto, this.versao, this.migracoes) } catch (e) { return guardarEstragado(String(e?.message ?? e)) }
+    if (r.estragado) return guardarEstragado(r.motivo)
     if (!r.ok) {
       this.recusado = true
       return { ok: false, motivo: r.motivo }

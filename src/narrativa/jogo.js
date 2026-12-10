@@ -24,7 +24,6 @@ export function criarNarrativaDoJogo({ cena, camera, cam, jogador, cfg, clipes =
   const estado = new EstadoHistoria()
   const lido = estado.carregar()
   if (!lido.ok) console.warn('História: o save não foi lido:', lido.motivo)
-  if (lido.estragado) console.warn('História: o save estava estragado; começou do zero (cópia em maresia.historia.estragado)')
 
   const cinema = new CameraCinema()
   cam.cinema = cinema
