@@ -12,10 +12,10 @@ const yawPara = (dx, dz) => Math.atan2(-dx, -dz)
 
 // Cada ação vale até a fração `ate` da parte andada do trecho (depois do assentamento).
 export const TRECHOS_MEDIR = [
-  // a vista do conceito da Coluna da Hora (VISTAS.colunaHora, o começo do jogo): anda para a coluna, atravessa a
-  // praça andando (1,8 m/s) e gira a câmera no fim, para ver a praça inteira
+  // a vista do conceito da Coluna da Hora (VISTAS.colunaHora, o começo do jogo): anda para a coluna (1,8 m/s; a
+  // coluna fica a 50 m e, em 120 s, ele para a uns 40 m, antes dela) e gira a câmera no fim, para ver a praça inteira
   { nome: 'praça do Ferreira', x: 4240.84, z: 2164.09, yaw: 1.4573,
-    acoes: [{ ate: 0.75, teclas: { frente: true } }, { ate: 1, teclas: { girarEsq: true } }] },
+    acoes: [{ ate: 0.6, teclas: { frente: true } }, { ate: 1, teclas: { girarEsq: true } }] },
   // uma rua com casas dos dois lados, ~400 m a oeste da praça (casario1932.js, cadeia 414: de (3789, 2350) a
   // (4010, 2425), 233 m reto), correndo (4,5 m/s): pega a montagem dos blocos de casas chegando
   { nome: 'rua com casas', x: 3792, z: 2346, yaw: yawPara(0.947, 0.321),
