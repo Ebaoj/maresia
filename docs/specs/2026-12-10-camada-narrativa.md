@@ -55,21 +55,36 @@ duas vezes, salvar, abrir outro estado com o mesmo armazenamento: `a` é true e 
 **R2.** QUANDO o save lido tem versão menor que a atual (ou não tem `versao`, que vale como 0), O SISTEMA DEVE aplicar
 as migrações em cadeia (0 para 1, 1 para 2, ...). SE a versão for maior que a do jogo, ENTÃO O SISTEMA DEVE recusar
 com motivo claro e não sobrescrever o save. SE o save não for JSON, ENTÃO O SISTEMA DEVE começar do zero e guardar o
-texto estragado em `maresia.historia.estragado`. **Aceite:** testes por migração e pela cadeia v0, v1, v2, v3.
+texto estragado em `maresia.historia.estragado`. SE uma migração lançar erro, ou se `versao` for inválida (negativa,
+não inteira, texto), ENTÃO O SISTEMA DEVE tratar o save como estragado do mesmo jeito: guardar o texto em
+`maresia.historia.estragado`, avisar no console, começar do zero e voltar a gravar normalmente (não fica "recusado").
+**Aceite:** testes por migração e pela cadeia v0, v1, v2, v3; `narrativa-save-ruim.test.js` (revisão, S5).
 
 **R3.** O SISTEMA DEVE avaliar gatilhos genéricos: entrou numa área (círculo ou retângulo), chegou perto de um ator,
 apertou uma tecla (com área ou proximidade opcional), deu tal hora (inclusive passando da meia-noite) e condição sobre
-o estado; cada gatilho dispara na borda (de falso para verdadeiro), não em todo quadro. **Aceite:** jogador fora,
-dentro, dentro: dispara uma vez; hora 23,9 para 0,1 dispara o gatilho de 0 h.
+o estado. A cena dispara quando PASSA a estar disponível (gatilho verdadeiro E condição `se` verdadeira E não vista,
+se `umaVez`), não em todo quadro: isso inclui a condição `se` virar verdadeira com o jogador já dentro da área. Os
+gatilhos são avaliados em todo quadro, também durante uma cena. Gatilho `hora` fora de 0 a menos de 24 nunca dispara.
+**Aceite:** jogador fora, dentro, dentro: dispara uma vez; hora 23,9 para 0,1 dispara o gatilho de 0 h; dentro da
+área com `se` falso, a marca vira verdadeira: dispara (`narrativa-borda.test.js`).
+*Decisão do orquestrador (maresia-jogo), 10/12/2026, depois da revisão (S4): a borda é a de "passou a estar
+disponível", e não a do gatilho sozinho.*
 
-**R4.** O SISTEMA DEVE escolher, entre as cenas cujo gatilho disparou e cuja condição `se` vale, a de maior
-`prioridade` (empate: a primeira da lista), e não repetir cena `umaVez` já vista. **Aceite:** duas cenas no mesmo
-gatilho com prioridades 1 e 5: toca a 5; depois de vista, não volta.
+**R4.** O SISTEMA DEVE tocar, entre as cenas que dispararam, a de maior `prioridade` (empate: a primeira da lista), e
+não repetir cena `umaVez` já vista. As outras que dispararam juntas (ou durante uma cena) entram numa fila, por
+prioridade, e tocam em seguida, uma por vez, se continuarem disponíveis quando chegar a vez. **Aceite:** duas cenas
+`umaVez` no mesmo gatilho com prioridades 1 e 5: toca a 5 e depois a 1, com o jogador parado na área; cena que deixou
+de estar disponível sai da fila sem tocar (`narrativa-borda.test.js`).
+*Decisão do orquestrador (maresia-jogo), 10/12/2026 (S4).*
 
 **R5.** O SISTEMA DEVE tocar uma cena descrita como dado (lista de passos): `camera` (enquadrar, mover, cortar, olhar,
 voltar), `ator` (ir, seguir, olhar, parar), `fala`, `legenda`, `papel`, `conversa`, `esperar` (segundos ou sinal com
 limite), `sinal`, `hora` (definir e parar o relógio) e `marcar`; cada passo espera terminar, salvo `paralelo: true`.
 **Aceite:** a cena de teste em tempo simulado gera os sinais na ordem do arquivo e o último passo executa.
+SE uma porta lançar erro (ao começar o passo ou a cada quadro de um passo em andamento, ou no fim da cena), ENTÃO O
+SISTEMA DEVE pegar o erro, avisar no console (`console.warn`), encerrar aquele passo na hora e seguir a cena (ou
+terminá-la), sem que o erro chegue ao quadro do jogo, e o controle SEMPRE volta ao jogador. **Aceite:** porta que lança
+em todo quadro: nenhum quadro lança e a cena termina em menos de 1 s (`narrativa-erro-passo.test.js`, revisão S1).
 
 **R6.** QUANDO uma cena começa, O SISTEMA DEVE tomar o controle do jogador; QUANDO termina, pula ou estoura o limite,
 O SISTEMA DEVE devolver o controle, fechar fala e papel, voltar a câmera ao jogador, devolver o relógio ao estado de
@@ -80,8 +95,10 @@ posição final dos atores, sinais) e terminar a cena como em R6. **Aceite:** pu
 marcas que tocar até o fim.
 
 **R8.** O SISTEMA DEVE ter um modo de cinema na câmera que, ligado, mistura suavemente a pose do modo de seguir com a
-pose da cena e, desligado, deixa a câmera idêntica à de hoje. **Aceite:** 300 quadros com e sem o cinema desligado dão
-a mesma posição e rotação, número a número; com `voltar`, o peso chega a 0.
+pose da cena e, desligado, deixa a câmera idêntica à de hoje. Depois que a câmera volta ao jogador, o cinema não
+calcula mais nada (custo zero sem cena). **Aceite:** 300 quadros com e sem o cinema desligado dão a mesma posição e
+rotação, número a número; com `voltar`, o peso chega a 0; depois disso os pontos da cena não são mais lidos
+(`narrativa-teclas-cinema.test.js`).
 
 **R9.** O SISTEMA DEVE mandar atores ir até um ponto (e avisar que chegou), seguir alguém num lugar do grupo, olhar
 para alguém e parar. **Aceite:** ator a 10 m anda até o ponto e para a menos de 0,15 m; três seguidores com lados
@@ -89,15 +106,21 @@ diferentes ficam atrás do jogador, a mais de 0,6 m um do outro.
 
 **R10.** O SISTEMA DEVE mostrar a fala num balão de quadrinho com o nome de quem fala (sobre a cabeça, ou como legenda
 embaixo quando quem fala está fora da tela), avançar com E, Espaço ou Enter, mostrar escolhas (teclas 1 a 9) e um
-papel legível em tela cheia (título e linhas).
+papel legível em tela cheia (título e linhas). Tecla de escolha sem opção na tela (9 com 2 opções) é ignorada. Durante
+a cena, nenhuma outra tecla do jogo age (Z e C não giram a câmera, WASD não anda, T não muda a hora); só H, N e M
+(painel, som e mapa) seguem com o jogo. **Aceite:** `narrativa-escolha-fora.test.js` e `narrativa-teclas-cinema.test.js`
+(revisão S2 e notas).
 
 **R11.** QUANDO a URL tem `?cena=<nome>` de uma cena do catálogo, O SISTEMA DEVE abrir o jogo e tocar essa cena; nome
 desconhecido avisa no console e o jogo segue normal.
 
 **R12.** O SISTEMA DEVE ter um testador de fluxo que percorre todas as cenas e condições e acusa: cena fora do
 formato, cena com gatilho inalcançável, cena que não termina (estoura o limite com falas avançadas sozinhas, em todos
-os caminhos de escolha), marca lida e nunca escrita; e avisa marca escrita e nunca lida. **Aceite:** catálogo real sem
-erro; catálogos feitos para falhar acusam cada caso.
+os caminhos de escolha), marca lida e nunca escrita; e avisa marca escrita e nunca lida. Acusa também como
+inalcançável: gatilho `perto` (ou `tecla` com `perto`) de ator que não existe no mundo nem no elenco de cena nenhuma,
+e área vazia (raio menor ou igual a 0, ou `min` maior que `max`); e recusa gatilho `hora` fora de 0 a menos de 24.
+**Aceite:** catálogo real sem erro; catálogos feitos para falhar acusam cada caso (`narrativa-fluxo-gatilhos.test.js`,
+revisão S3).
 
 **R13.** ENQUANTO não houver `?cena` nem cena do catálogo com gatilho, O SISTEMA DEVE deixar o jogo como hoje: a
 máquina da narrativa (`narrativa/jogo.js`) nem é carregada; o `main.js` importa direto só `narrativa/url.js` e o
